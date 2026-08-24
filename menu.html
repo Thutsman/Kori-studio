@@ -565,13 +565,16 @@
 
       // ── Drinks ──────────────────────────────────────────────────────────
       if (slug === 'drinks') {
-        var hot   = items.filter(function (i) { return i.subcategory === 'hot'; });
-        var tea   = items.filter(function (i) { return i.subcategory === 'tea'; });
-        var iced  = items.filter(function (i) { return i.subcategory === 'iced'; });
-        var icedT = items.filter(function (i) { return i.subcategory === 'iced_tea'; });
-        var shake = items.filter(function (i) { return i.subcategory === 'milkshake'; });
-        var freez = items.filter(function (i) { return i.subcategory === 'freezo'; });
-        var smoot = items.filter(function (i) { return i.subcategory === 'smoothie'; });
+        var hot    = items.filter(function (i) { return i.subcategory === 'hot'; });
+        var tea    = items.filter(function (i) { return i.subcategory === 'tea'; });
+        var iced   = items.filter(function (i) { return i.subcategory === 'iced'; });
+        var icedT  = items.filter(function (i) { return i.subcategory === 'iced_tea'; });
+        var soft   = items.filter(function (i) { return i.subcategory === 'soft'; });
+        var juice  = items.filter(function (i) { return i.subcategory === 'juice'; });
+        var shake  = items.filter(function (i) { return i.subcategory === 'milkshake'; });
+        var freez  = items.filter(function (i) { return i.subcategory === 'freezo'; });
+        var smoot  = items.filter(function (i) { return i.subcategory === 'smoothie'; });
+        var mock   = items.filter(function (i) { return i.subcategory === 'mocktail'; });
 
         function pillGroupHead(groupItems, fallbackLabel) {
           if (!groupItems.length) return '';
@@ -584,24 +587,28 @@
             '</div>';
         }
 
+        function pillBlock(groupItems, fallbackLabel) {
+          if (!groupItems.length) return '';
+          return '<div>' +
+            pillGroupHead(groupItems, fallbackLabel) +
+            '<div class="flex flex-wrap gap-2">' +
+            groupItems.map(function (i) { return renderPill(i, catName); }).join('') +
+            '</div></div>';
+        }
+
         var leftCol = '<div class="space-y-10">';
 
         if (hot.length) {
           leftCol += '<div>' +
             '<h3 class="font-display text-base tracking-wide text-[#2F3D1C] dark:text-[#F5F0E6] mb-5">Hot Drinks</h3>' +
             hot.map(function (i) { return renderCompact(i, catName); }).join('') +
-            '<p class="text-xs text-[#4A5F2A]/60 dark:text-[#F5F0E6]/60 mt-4"><span class="font-semibold text-[#2F3D1C]/70 dark:text-[#F5F0E6]/80">Add syrup:</span> Vanilla \xb7 Caramel \xb7 Hazelnut \xb7 Salted Caramel</p>' +
             '</div>';
         }
 
-        if (tea.length) {
-          leftCol += '<div>' +
-            pillGroupHead(tea, 'Tea') +
-            '<div class="flex flex-wrap gap-2">' +
-            tea.map(function (i) { return renderPill(i, catName); }).join('') +
-            '</div></div>';
-        }
-
+        leftCol += pillBlock(tea, 'Tea');
+        leftCol += pillBlock(juice, 'Fresh Juices');
+        leftCol += pillBlock(smoot, 'Smoothies');
+        leftCol += pillBlock(shake, 'Milkshakes');
         leftCol += '</div>';
 
         var rightCol = '<div class="space-y-10">';
@@ -613,42 +620,17 @@
             '</div>';
         }
 
-        if (icedT.length) {
+        rightCol += pillBlock(icedT, 'Iced Teas');
+        rightCol += pillBlock(freez, 'Freezos');
+        rightCol += pillBlock(mock, 'Mocktails');
+
+        if (soft.length) {
           rightCol += '<div>' +
-            pillGroupHead(icedT, 'Iced Teas') +
-            '<div class="flex flex-wrap gap-2">' +
-            icedT.map(function (i) { return renderPill(i, catName); }).join('') +
-            '</div></div>';
+            '<h3 class="font-display text-base tracking-wide text-[#2F3D1C] dark:text-[#F5F0E6] mb-5">Soft Drinks</h3>' +
+            soft.map(function (i) { return renderCompact(i, catName); }).join('') +
+            '</div>';
         }
 
-        if (shake.length) {
-          rightCol += '<div>' +
-            pillGroupHead(shake, 'Milkshakes') +
-            '<div class="flex flex-wrap gap-2">' +
-            shake.map(function (i) { return renderPill(i, catName); }).join('') +
-            '</div></div>';
-        }
-
-        if (freez.length) {
-          rightCol += '<div>' +
-            pillGroupHead(freez, 'Freezos') +
-            '<div class="flex flex-wrap gap-2">' +
-            freez.map(function (i) { return renderPill(i, catName); }).join('') +
-            '</div></div>';
-        }
-
-        if (smoot.length) {
-          rightCol += '<div>' +
-            '<div class="flex items-baseline gap-3 mb-4">' +
-            '<h3 class="font-display text-base tracking-wide text-[#2F3D1C] dark:text-[#F5F0E6]">' + esc(smoot[0].pill_group || 'Smoothies') + '</h3>' +
-            '<span class="text-xs text-[#4A5F2A]/65 dark:text-[#F5F0E6]/60 font-medium">Ask for pricing</span>' +
-            '</div>' +
-            '<div class="flex flex-wrap gap-2">' +
-            smoot.map(function (i) { return renderPillDisplay(i); }).join('') +
-            '</div></div>';
-        }
-
-        rightCol += '<p class="text-xs text-[#4A5F2A]/60 dark:text-[#F5F0E6]/60 italic">Juices and soft drinks also available — ask your server.</p>';
         rightCol += '</div>';
 
         return '<section id="' + esc(slug) + '" class="menu-section py-14 sm:py-16">' +
@@ -715,6 +697,25 @@
           '</div>' +
           '<p class="mt-6 text-xs text-[#4A5F2A]/65 dark:text-[#F5F0E6]/60 italic">Ask our team for today\'s selection of freshly baked cakes and pastries.</p>' +
           '</section>';
+      }
+
+      // ── Breakfast (main items + add-ons) ─────────────────────────────────
+      if (slug === 'breakfast') {
+        var mainBreakfast = items.filter(function (i) { return i.subcategory !== 'addons'; });
+        var addonItems = items.filter(function (i) { return i.subcategory === 'addons'; });
+        var addonsHtml = '';
+        if (addonItems.length) {
+          addonsHtml = '<div class="pt-10 border-t border-olive-deep/12">' +
+            '<h3 class="font-display text-xl tracking-wide text-[#2F3D1C] dark:text-[#F5F0E6] mb-6">Add-ons & Bread</h3>' +
+            '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-8">' +
+            addonItems.map(function (i) { return renderCompact(i, catName); }).join('') +
+            '</div></div>';
+        }
+        return '<section id="' + esc(slug) + '" class="menu-section py-14 sm:py-16 border-b border-olive-deep/12">' +
+          renderCategoryHeader(cat) +
+          '<div class="grid md:grid-cols-2 gap-x-10 lg:gap-x-16 mb-14">' +
+          mainBreakfast.map(function (i) { return renderStandard(i, catName); }).join('') +
+          '</div>' + addonsHtml + '</section>';
       }
 
       // ── Standard grid (toasties, salads, pizza, pasta, etc.) ─────────────
