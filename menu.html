@@ -90,7 +90,7 @@
     }
     .menu-item:last-child { border-bottom: 0; }
     .mi-name { font-weight: 500; color: #2F3D1C; margin-bottom: 0.2rem; font-size: 0.9rem; }
-    .mi-desc { font-size: 0.73rem; color: rgba(47, 61, 28, 0.55); line-height: 1.65; }
+    .mi-desc { font-size: 0.82rem; color: rgba(47, 61, 28, 0.88); line-height: 1.65; }
     .mi-price-wrap { display: flex; align-items: center; gap: 0.65rem; flex-shrink: 0; padding-top: 0.1rem; }
     .mi-price { font-family: 'Cinzel', Georgia, serif; color: #2F3D1C; font-size: 0.9rem; white-space: nowrap; }
     .mi-photo { width:100%; height:180px; object-fit:cover; border-radius:4px; display:block; margin-bottom:0.75rem; }
@@ -206,7 +206,7 @@
     html.dark .tab-link:hover { color: rgba(245, 240, 230, 0.85); }
     html.dark .tab-link.active { color: #FAF6F0; border-bottom-color: #6B7F4A; }
     html.dark .mi-name { color: #F5F0E6; }
-    html.dark .mi-desc { color: rgba(245, 240, 230, 0.5); }
+    html.dark .mi-desc { color: rgba(245, 240, 230, 0.8); }
     html.dark .mi-price { color: #D4AA78 !important; }
     html.dark .menu-item { border-bottom-color: rgba(245, 240, 230, 0.08); }
     html.dark .menu-item:last-child { border-bottom: 0; }
@@ -295,7 +295,7 @@
     <p class="text-xs tracking-[0.3em] uppercase text-terracotta font-semibold mb-2">Kori Studio · Bulawayo</p>
     <h1 class="font-display text-3xl sm:text-4xl lg:text-5xl tracking-wide text-[#2F3D1C] dark:text-[#F5F0E6] mb-4">Full Menu</h1>
     <div class="leaf-divider w-16 mb-4"></div>
-    <p class="text-sm text-[#4A5F2A]/70 dark:text-[#F5F0E6]/60">All prices in USD · Tap <span class="font-semibold text-[#4A5F2A] dark:text-[#6B7F4A]">+</span> to add items to your order</p>
+    <p class="text-sm text-[#4A5F2A]/90 dark:text-[#F5F0E6]/60">All prices in USD · Tap <span class="font-semibold text-[#4A5F2A] dark:text-[#6B7F4A]">+</span> to add items to your order</p>
   </div>
 
   <!-- ── Tab bar ────────────────────────────────────────────────────────── -->
@@ -317,7 +317,7 @@
 
   <!-- ── Footer ─────────────────────────────────────────────────────────── -->
   <footer class="border-t border-olive-deep/10 py-8 px-5 sm:px-8">
-    <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#4A5F2A]/55">
+    <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#4A5F2A]/90">
       <p>Kori Studio · 16 Francis Warren, Ilanda, Bulawayo · Open daily 9 AM – 9 PM · Kitchen closes 8:30 PM</p>
       <div class="flex items-center gap-5">
         <a href="index.html" class="hover:text-[#4A5F2A] transition-colors">Home</a>
@@ -533,7 +533,7 @@
         (cat.note && cat.slug !== 'mains' ? '<p class="text-[10px] tracking-[0.3em] uppercase text-terracotta font-semibold mb-1.5">' + esc(cat.note) + '</p>' : '') +
         '<h2 class="font-display text-2xl sm:text-3xl tracking-wide text-[#2F3D1C] dark:text-[#F5F0E6] mb-4">' + esc(cat.name) + '</h2>' +
         '<div class="leaf-divider w-12"></div>' +
-        (cat.slug === 'mains' && cat.note ? '<p class="text-xs text-[#4A5F2A]/65 dark:text-[#F5F0E6]/60 mt-4">' + esc(cat.note) + '</p>' : '') +
+        (cat.slug === 'mains' && cat.note ? '<p class="text-xs text-[#4A5F2A]/90 dark:text-[#F5F0E6]/60 mt-4">' + esc(cat.note) + '</p>' : '') +
         '</div>';
     }
 
@@ -585,7 +585,7 @@
           var priceLabel = price != null ? fmtPrice(price) + ' each' : 'Ask for pricing';
           return '<div class="flex items-baseline gap-3 mb-4">' +
             '<h3 class="font-display text-base tracking-wide text-[#2F3D1C] dark:text-[#F5F0E6]">' + esc(label) + '</h3>' +
-            '<span class="text-xs text-[#4A5F2A]/65 dark:text-[#F5F0E6]/60 font-medium">' + esc(priceLabel) + '</span>' +
+            '<span class="text-xs text-[#4A5F2A]/90 dark:text-[#F5F0E6]/60 font-medium">' + esc(priceLabel) + '</span>' +
             '</div>';
         }
 
@@ -672,7 +672,7 @@
           '<div class="grid md:grid-cols-2 gap-x-10 lg:gap-x-16">' +
           items.map(function (i) { return renderStandard(i, catName); }).join('') +
           '</div>' +
-          '<div class="mt-6 pt-5 border-t border-olive-deep/12 flex flex-wrap gap-x-8 gap-y-2 text-xs text-[#4A5F2A]/65 dark:text-[#F5F0E6]/60">' +
+          '<div class="mt-6 pt-5 border-t border-olive-deep/12 flex flex-wrap gap-x-8 gap-y-2 text-xs text-[#4A5F2A]/90 dark:text-[#F5F0E6]/60">' +
           '<p><span class="font-semibold text-[#2F3D1C]/80 dark:text-[#F5F0E6]/80">Add-ons:</span> Bacon +$2 \xb7 Smoked Salmon +$4</p>' +
           '<p><span class="font-semibold text-[#2F3D1C]/80 dark:text-[#F5F0E6]/80">Bread upgrade:</span> Sourdough +$1 \xb7 Croissant +$2</p>' +
           '</div></section>';
@@ -685,8 +685,8 @@
           '<div class="grid md:grid-cols-2 gap-x-10 lg:gap-x-16">' +
           items.map(function (i) { return renderStandard(i, catName); }).join('') +
           '</div>' +
-          '<p class="mt-5 text-xs text-[#4A5F2A]/65 dark:text-[#F5F0E6]/60">' +
-          '<span class="font-semibold text-[#2F3D1C]/70 dark:text-[#F5F0E6]/80">Burger extras:</span> Cheese \xb7 Double patty \xb7 Caramelised onion \xb7 Mushrooms \xb7 Bacon' +
+          '<p class="mt-5 text-xs text-[#4A5F2A]/90 dark:text-[#F5F0E6]/60">' +
+          '<span class="font-semibold text-[#2F3D1C]/90 dark:text-[#F5F0E6]/80">Burger extras:</span> Cheese \xb7 Double patty \xb7 Caramelised onion \xb7 Mushrooms \xb7 Bacon' +
           '</p></section>';
       }
 
@@ -697,7 +697,7 @@
           '<div class="grid md:grid-cols-2 gap-x-10 lg:gap-x-16">' +
           items.map(function (i) { return renderStandard(i, catName); }).join('') +
           '</div>' +
-          '<p class="mt-6 text-xs text-[#4A5F2A]/65 dark:text-[#F5F0E6]/60 italic">Ask our team for today\'s selection of freshly baked cakes and pastries.</p>' +
+          '<p class="mt-6 text-xs text-[#4A5F2A]/90 dark:text-[#F5F0E6]/60 italic">Ask our team for today\'s selection of freshly baked cakes and pastries.</p>' +
           '</section>';
       }
 
@@ -760,7 +760,7 @@
         if (categories.length === 0) {
           menuContent.innerHTML = '<div class="py-20 text-center">' +
             '<p class="font-display text-xl text-[#2F3D1C]/40 dark:text-[#F5F0E6]/30 mb-3">Menu coming soon</p>' +
-            '<p class="text-sm text-[#4A5F2A]/50 dark:text-[#F5F0E6]/40">Check back shortly or ask a team member.</p>' +
+            '<p class="text-sm text-[#4A5F2A]/90 dark:text-[#F5F0E6]/40">Check back shortly or ask a team member.</p>' +
             '<button onclick="location.reload()" class="mt-6 px-5 py-2 text-xs tracking-[0.15em] uppercase font-semibold border border-olive-deep/30 text-[#4A5F2A] rounded-sm hover:bg-olive-deep hover:text-white transition-colors">Refresh</button>' +
             '</div>';
           return;
@@ -781,7 +781,7 @@
 
       } catch (err) {
         menuContent.innerHTML = '<div class="py-20 text-center">' +
-          '<p class="text-[#4A5F2A]/60 dark:text-[#F5F0E6]/50 text-sm">Could not load the menu right now. Please refresh the page or ask a team member.</p>' +
+          '<p class="text-[#4A5F2A]/90 dark:text-[#F5F0E6]/50 text-sm">Could not load the menu right now. Please refresh the page or ask a team member.</p>' +
           '</div>';
         console.error('Menu load error:', err);
       }
