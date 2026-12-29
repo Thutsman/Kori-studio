@@ -11,6 +11,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    // Same saved choice as the home and menu pages; set before painting so there is no white flash
+    (function () {
+      var t = null; try { t = localStorage.getItem('kori-theme'); } catch (e) {}
+      if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
+    })();
+  </script>
   <style>
     :root {
       --olive: #556B2F; --olive-deep: #4A5F2A; --ink: #2F3D1C; --night: #1E2418;
@@ -36,9 +43,10 @@
     .site-head .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 68px; }
     .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; font-family: 'Cinzel', serif; letter-spacing: 0.25em; text-transform: uppercase; font-size: 14px; color: var(--ink); }
     .brand img { height: 48px; width: 48px; }
+    @media (max-width: 374px) { .brand span { display: none; } }
     .head-link { font-size: 12px; letter-spacing: 0.15em; text-transform: uppercase; font-weight: 500; text-decoration: none; padding: 12px 0; }
 
-    .head-end { display: flex; align-items: center; gap: 18px; }
+    .head-end { display: flex; align-items: center; gap: 10px; }
     .intro { padding: 44px 0 32px; }
     .intro h1 { font-size: clamp(30px, 6vw, 44px); line-height: 1.15; margin-bottom: 10px; }
     .intro p { color: var(--muted); max-width: 54ch; }
@@ -126,6 +134,27 @@
 
     footer { border-top: 1px solid var(--line); padding: 28px 0; font-size: 13px; color: var(--muted); }
     @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+
+    .theme-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: none; padding: 0; border: 1px solid rgba(74,95,42,0.3); border-radius: 50%; background: none; }
+    .theme-btn svg { width: 18px; height: 18px; }
+    .theme-btn .moon, html.dark .theme-btn .sun { display: none; }
+    html.dark .theme-btn .moon { display: block; }
+
+    /* Dark mode */
+    html.dark { color-scheme: dark; --ink: #F5F0E6; --olive-deep: #B4C58A; --muted: rgba(245,240,230,0.86); --line: rgba(245,240,230,0.16); }
+    html.dark body { background: #1E2418; }
+    html.dark .site-head { background: rgba(30,36,24,0.96); }
+    html.dark .theme-btn { border-color: rgba(245,240,230,0.25); }
+    html.dark :is(.day, .time, .area, .field, .stepper, .qty button) { background: #2A3322; border-color: rgba(245,240,230,0.22); }
+    html.dark .field.bad { border-color: #FF9A85; }
+    html.dark .err { color: #FFB9A8; }
+    html.dark :is(.day:hover, .time:hover:not(:disabled), .area:hover) { border-color: #B4C58A; }
+    html.dark :is(.day, .time, .area, .cat)[aria-pressed="true"] { background: #556B2F; border-color: #8FA463; color: #FAF6F0; }
+    html.dark .time:disabled { background: transparent; color: rgba(245,240,230,0.35); }
+    html.dark .btn { background: #556B2F; border-color: #556B2F; color: #FAF6F0; }
+    html.dark .btn.plain { background: transparent; border-color: #B4C58A; color: #B4C58A; }
+    html.dark .summary { background: #2A3322; }
+    html.dark .summary .btn { background: #FAF6F0; border-color: #FAF6F0; color: #1E2418; }
   </style>
 </head>
 <body>
@@ -134,10 +163,16 @@
   <header class="site-head">
     <div class="wrap">
       <a class="brand" href="index.html" aria-label="Kori Studio home"><img src="logo-badge.png" alt="" width="48" height="48" /><span>Kori Studio</span></a>
-      <div class="head-end"><a class="head-link kn-wide" href="menu.html">View Menu</a><span data-nav></span></div>
+      <div class="head-end"><a class="head-link kn-wide" href="menu.html">View Menu</a><button type="button" class="theme-btn" id="theme-toggle" aria-label="Toggle dark mode"><svg class="sun" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-width="1.5" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg><svg class="moon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg></button><span data-nav></span></div>
     </div>
   </header>
   <script src="nav.js"></script>
+  <script>
+    document.getElementById('theme-toggle').addEventListener('click', function () {
+      var dark = document.documentElement.classList.toggle('dark');
+      try { localStorage.setItem('kori-theme', dark ? 'dark' : 'light'); } catch (e) {}
+    });
+  </script>
 
   <main class="wrap">
     <div id="booking">
