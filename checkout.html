@@ -77,6 +77,7 @@
 <body class="texture-bg text-[#2F3D1C] min-h-screen">
 
   <!-- Nav -->
+  <script src="closure.js"></script>
   <header class="sticky top-0 z-40 bg-[#FAF6F0]/95 backdrop-blur-md border-b border-olive-deep/10">
     <div class="max-w-5xl mx-auto px-5 sm:px-8 py-4 flex items-center justify-between">
       <a href="index.html" class="flex items-center gap-3 group" aria-label="Back to Kori Studio">
@@ -277,6 +278,13 @@
 
       var BASE = 'display:inline-block;padding:8px 16px;border:2px solid #4A5F2A;border-radius:999px;background:#ffffff;color:#2F3D1C;font-size:13px;font-family:Inter,system-ui,sans-serif;font-weight:500;line-height:1;cursor:pointer;white-space:nowrap;margin:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;';
       var SEL  = 'display:inline-block;padding:8px 16px;border:2px solid #4A5F2A;border-radius:999px;background:#4A5F2A;color:#FAF6F0;font-size:13px;font-family:Inter,system-ui,sans-serif;font-weight:500;line-height:1;cursor:pointer;white-space:nowrap;margin:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;';
+
+      // Pickup is same-day only, so no orders while closed
+      if (window.KORI_CLOSED) {
+        wrap.innerHTML = '<span style="font-size:14px;color:#8F4A22;font-weight:500;"></span>';
+        wrap.firstChild.textContent = window.KORI_CLOSED + ' Please order again then.';
+        return;
+      }
 
       if (slots.length === 0) {
         wrap.innerHTML = '<span style="font-size:13px;color:#4A5F2A;opacity:0.7;">No slots available — we are now closed.</span>';
