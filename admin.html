@@ -530,6 +530,9 @@
     .status-ready     { background: rgba(22,163,74,0.12);   color: #15803D; }
     .status-collected { background: rgba(107,114,128,0.12); color: #4B5563; }
     .status-cancelled { background: rgba(192,57,43,0.1);    color: #c0392b; }
+    .status-seated    { background: rgba(37,99,235,0.1);    color: #1D4ED8; }
+    .status-completed { background: rgba(22,163,74,0.12);   color: #15803D; }
+    .status-no-show   { background: rgba(192,57,43,0.1);    color: #c0392b; }
 
     .status-action-btn {
       padding: 0.28rem 0.65rem;
@@ -602,7 +605,7 @@
     }
     .order-search-input:focus { border-color: #4A5F2A; }
     .status-filter-tabs { display: flex; gap: 0.3rem; flex-wrap: wrap; }
-    .status-filter-tab {
+    .status-filter-tab, .bk-tab {
       padding: 0.28rem 0.7rem;
       border-radius: 999px;
       font-size: 0.64rem;
@@ -617,10 +620,21 @@
       transition: all 0.15s;
       white-space: nowrap;
     }
-    .status-filter-tab:hover { color: #4A5F2A; border-color: rgba(74,95,42,0.45); }
-    .status-filter-tab.active { background: #4A5F2A; color: #FAF6F0; border-color: #4A5F2A; }
+    .status-filter-tab:hover, .bk-tab:hover { color: #4A5F2A; border-color: rgba(74,95,42,0.45); }
+    .status-filter-tab.active, .bk-tab.active { background: #4A5F2A; color: #FAF6F0; border-color: #4A5F2A; }
 
     /* ── Realtime indicator ─────────────────────────────────── */
+    .bk-card { background: #fff; border: 1px solid rgba(74,95,42,0.14); border-radius: 4px; padding: 1rem 1.1rem; margin-bottom: 0.6rem; display: grid; gap: 0.6rem 1.25rem; }
+    @media (min-width: 760px) { .bk-card { grid-template-columns: 130px minmax(0,1fr) 210px; align-items: start; } }
+    .bk-when { font-family: 'Cinzel', serif; font-size: 1rem; line-height: 1.4; }
+    .bk-name { font-weight: 600; font-size: 0.95rem; }
+    .bk-line { font-size: 0.82rem; color: rgba(47,61,28,0.72); line-height: 1.55; overflow-wrap: anywhere; }
+    .bk-line a { color: #4A5F2A; }
+    .bk-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+    .bk-actions select { width: 100%; padding: 0.55rem 0.6rem; border: 1px solid rgba(74,95,42,0.3); border-radius: 3px; background: #fff; color: #2F3D1C; font: inherit; font-size: 0.85rem; }
+    .bk-actions a { text-decoration: none; }
+    #guests-wrap { overflow-x: auto; }
+    #guests-wrap table { min-width: 640px; }
     .live-dot {
       display: inline-block;
       width: 7px; height: 7px;
@@ -749,6 +763,40 @@
         <div class="table-wrap" id="items-wrap">
           <div class="spinner-wrap"><div class="spinner"></div></div>
         </div>
+      </div>
+      <!-- Bookings panel -->
+      <div id="bookings-panel" style="display:none;">
+        <div class="analytics-bar">
+          <div class="analytics-card"><div class="analytics-label">Awaiting Reply</div><div class="analytics-value" id="bk-stat-new">—</div></div>
+          <div class="analytics-card"><div class="analytics-label">Tables Today</div><div class="analytics-value" id="bk-stat-today">—</div></div>
+          <div class="analytics-card"><div class="analytics-label">Guests Today</div><div class="analytics-value green" id="bk-stat-covers">—</div></div>
+          <div class="analytics-card"><div class="analytics-label">Guests, Next 7 Days</div><div class="analytics-value green" id="bk-stat-week">—</div></div>
+        </div>
+        <div class="orders-toolbar">
+          <input type="text" id="bk-search" class="order-search-input" placeholder="Search by name, phone or reference…" />
+          <div class="status-filter-tabs" id="bk-tabs">
+            <button class="bk-tab active" data-view="upcoming">Upcoming</button>
+            <button class="bk-tab" data-view="today">Today</button>
+            <button class="bk-tab" data-view="new">Awaiting reply</button>
+            <button class="bk-tab" data-view="past">Past</button>
+          </div>
+        </div>
+        <div class="content-header" style="margin-top:0;">
+          <h2>Table Bookings</h2>
+          <span style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <button class="action-btn edit-btn" id="bk-export">Download spreadsheet</button>
+            <a class="add-btn" href="book.html" target="_blank" rel="noopener" style="text-decoration:none;">+ New booking</a>
+          </span>
+        </div>
+        <div id="bookings-wrap"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+      </div>
+      <!-- Guests panel -->
+      <div id="guests-panel" style="display:none;">
+        <div class="orders-toolbar">
+          <input type="text" id="guest-search" class="order-search-input" placeholder="Search guests by name or phone…" />
+        </div>
+        <div class="content-header" style="margin-top:0;"><h2>Guests</h2></div>
+        <div class="table-wrap" id="guests-wrap"><div class="spinner-wrap"><div class="spinner"></div></div></div>
       </div>
       <!-- Orders panel -->
       <div id="orders-panel" style="display:none;">
@@ -1002,6 +1050,8 @@
       categories = data || [];
 
       tabsEl.innerHTML = '<button class="cat-tab" data-slug="__orders__">Orders</button>' +
+        '<button class="cat-tab" data-slug="__bookings__">Bookings</button>' +
+        '<button class="cat-tab" data-slug="__guests__">Guests</button>' +
         categories.map(function (cat) {
           return '<button class="cat-tab" data-slug="' + esc(cat.slug) + '">' + esc(cat.name) + '</button>';
         }).join('');
@@ -1020,6 +1070,18 @@
       document.querySelectorAll('.cat-tab').forEach(function (t) {
         t.classList.toggle('active', t.dataset.slug === slug);
       });
+
+      document.getElementById('bookings-panel').style.display = slug === '__bookings__' ? 'block' : 'none';
+      document.getElementById('guests-panel').style.display = slug === '__guests__' ? 'block' : 'none';
+      if (slug !== '__bookings__') unsubscribeFromBookings();
+      if (slug === '__bookings__' || slug === '__guests__') {
+        unsubscribeFromOrders();
+        document.getElementById('menu-panel').style.display = 'none';
+        document.getElementById('orders-panel').style.display = 'none';
+        if (slug === '__bookings__') { loadBookings(); subscribeToBookings(); }
+        else loadGuests();
+        return;
+      }
 
       if (slug === '__orders__') {
         document.getElementById('menu-panel').style.display = 'none';
@@ -1371,7 +1433,7 @@
                'Come pick it up at Köri Studio 📍 16 Francis Warren, Ilanda, Bulawayo.';
       }
       if (status === 'cancelled') {
-        return 'Hi ' + name + ', we\'re sorry — your Köri Studio order *' + id + '* had to be cancelled. Please contact us at +263 775 090 455.';
+        return 'Hi ' + name + ', we\'re sorry — your Köri Studio order *' + id + '* had to be cancelled. Please contact us at +263 78 843 6086.';
       }
       return null;
     }
@@ -1399,6 +1461,184 @@
       }
       refreshOrdersQuietly();
     }
+
+    /* ── Bookings ──────────────────────────────────────── */
+    var BOOKING_STATUSES = ['new', 'confirmed', 'seated', 'completed', 'no-show', 'cancelled'];
+    var allBookings = [], allGuests = [], bookingView = 'upcoming', bookingsChannel = null, bookingsStale = false;
+
+    // Bulawayo is UTC+2 all year
+    function kitchenDate(plusDays) { return new Date(Date.now() + 2 * 3600e3 + (plusDays || 0) * 864e5).toISOString().slice(0, 10); }
+    function niceDate(iso) {
+      return new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+    }
+    function bookingItems(b) {
+      return (Array.isArray(b.items) ? b.items : []).map(function (i) { return (i.qty || 1) + '× ' + i.name; }).join(', ');
+    }
+    function isLive(b) { return b.status !== 'cancelled' && b.status !== 'no-show'; }
+
+    async function loadBookings() {
+      var { data, error } = await sb.from('kori_bookings').select('*')
+        .order('booking_date', { ascending: false }).order('booking_time', { ascending: false }).limit(1000);
+      if (error) { toast('Failed to load bookings: ' + error.message, 'error'); return; }
+      allBookings = data || [];
+      // Don't redraw while someone is choosing a status
+      var a = document.activeElement;
+      if (a && a.classList.contains('bk-status')) { bookingsStale = true; return; }
+      renderBookings();
+    }
+
+    function subscribeToBookings() {
+      if (bookingsChannel) return;
+      bookingsChannel = sb.channel('kori-bookings-rt')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'kori_bookings' }, loadBookings)
+        .subscribe();
+    }
+    function unsubscribeFromBookings() {
+      if (bookingsChannel) { sb.removeChannel(bookingsChannel); bookingsChannel = null; }
+    }
+
+    function renderBookings() {
+      bookingsStale = false;
+      var today = kitchenDate(), week = kitchenDate(7);
+      var live = allBookings.filter(isLive);
+      var sum = function (l) { return l.reduce(function (s, b) { return s + b.guests; }, 0); };
+      var todays = live.filter(function (b) { return b.booking_date === today; });
+      document.getElementById('bk-stat-new').textContent = allBookings.filter(function (b) { return b.status === 'new' && b.booking_date >= today; }).length;
+      document.getElementById('bk-stat-today').textContent = todays.length;
+      document.getElementById('bk-stat-covers').textContent = sum(todays);
+      document.getElementById('bk-stat-week').textContent = sum(live.filter(function (b) { return b.booking_date >= today && b.booking_date < week; }));
+
+      var q = document.getElementById('bk-search').value.trim().toLowerCase();
+      var list = allBookings.filter(function (b) {
+        if (q) return (b.id + ' ' + b.name + ' ' + b.phone).toLowerCase().indexOf(q) !== -1;
+        if (bookingView === 'today') return b.booking_date === today;
+        if (bookingView === 'new') return b.status === 'new' && b.booking_date >= today;
+        if (bookingView === 'past') return b.booking_date < today;
+        return b.booking_date >= today;
+      });
+      // Soonest first, except past bookings and searches (already newest first)
+      if (bookingView !== 'past' && !q) list.reverse();
+
+      var wrap = document.getElementById('bookings-wrap');
+      if (!list.length) {
+        wrap.innerHTML = '<div class="empty-state" style="background:#fff;border:1px solid rgba(74,95,42,0.12);border-radius:4px;">' +
+          (q ? 'No bookings match that search.' : 'No bookings here yet. New requests from the website appear on their own.') + '</div>';
+        return;
+      }
+      wrap.innerHTML = list.map(function (b) {
+        var items = bookingItems(b), digits = b.phone.replace(/\D/g, '');
+        return '<div class="bk-card">' +
+          '<div><div class="bk-when">' + esc(niceDate(b.booking_date)) + '<br>' + esc(b.booking_time) + '</div>' +
+            '<span class="status-badge status-' + esc(b.status) + '">' + esc(b.status) + '</span></div>' +
+          '<div><div class="bk-name">' + esc(b.name) + ' · ' + b.guests + (b.guests === 1 ? ' guest' : ' guests') + '</div>' +
+            '<div class="bk-line">' + esc(b.area) + (b.occasion ? ' · ' + esc(b.occasion) : '') + '</div>' +
+            '<div class="bk-line"><a href="tel:+' + digits + '">' + esc(b.phone) + '</a>' + (b.email ? ' · ' + esc(b.email) : '') + '</div>' +
+            (items ? '<div class="bk-line"><strong>Order ahead:</strong> ' + esc(items) + ' ($' + Number(b.total).toFixed(2) + ')</div>' : '') +
+            (b.notes ? '<div class="bk-line"><strong>Notes:</strong> ' + esc(b.notes) + '</div>' : '') +
+            '<div class="bk-line">Ref ' + esc(b.id) + '</div></div>' +
+          '<div class="bk-actions"><select class="bk-status" data-id="' + esc(b.id) + '" aria-label="Status for ' + esc(b.name) + '">' +
+            BOOKING_STATUSES.map(function (s) { return '<option value="' + s + '"' + (s === b.status ? ' selected' : '') + '>' + s.charAt(0).toUpperCase() + s.slice(1) + '</option>'; }).join('') +
+            '</select>' +
+            '<a class="wa-notify-btn" target="_blank" rel="noopener" href="' + esc(bookingWhatsApp(b)) + '">' + (b.status === 'confirmed' ? 'Send confirmation' : 'WhatsApp') + '</a>' +
+            '<a class="status-action-btn" target="_blank" rel="noopener" href="' + esc(bookingCalendar(b)) + '">Calendar</a>' +
+          '</div></div>';
+      }).join('');
+    }
+
+    function bookingWhatsApp(b) {
+      var when = niceDate(b.booking_date) + ' at ' + b.booking_time, msg = 'Hi ' + b.name + ', about your table request at Köri Studio for ' + when + ' (' + b.id + '): ';
+      if (b.status === 'confirmed') {
+        msg = 'Hi ' + b.name + '! ✅ Your table at Köri Studio is *confirmed*.\n' + when + ', ' + b.guests + (b.guests === 1 ? ' guest' : ' guests') +
+          (b.area !== 'No preference' ? '\nSeating: ' + b.area : '') + '\nRef: ' + b.id + '\n📍 16 Francis Warren, Ilanda, Bulawayo. See you then!';
+      } else if (b.status === 'cancelled') {
+        msg = 'Hi ' + b.name + ', your table request at Köri Studio for ' + when + ' (' + b.id + ') has been cancelled. Please message us if you\'d like another time.';
+      }
+      return 'https://wa.me/' + b.phone.replace(/\D/g, '') + '?text=' + encodeURIComponent(msg);
+    }
+
+    function bookingCalendar(b) {
+      var start = Date.parse(b.booking_date + 'T' + b.booking_time + ':00+02:00');
+      var f = function (ms) { return new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, ''); };
+      var details = [b.phone, 'Seating: ' + b.area, b.occasion, bookingItems(b) && 'Order ahead: ' + bookingItems(b), b.notes && 'Notes: ' + b.notes, 'Ref ' + b.id].filter(Boolean).join('\n');
+      return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(b.name + ' · ' + b.guests + ' guests') +
+        '&dates=' + f(start) + '/' + f(start + 2 * 3600e3) + '&details=' + encodeURIComponent(details);
+    }
+
+    async function updateBookingStatus(id, status) {
+      var { data, error } = await sb.from('kori_bookings')
+        .update({ status: status, updated_at: new Date().toISOString() }).eq('id', id).select('id');
+      if (error || !data.length) toast('Update failed' + (error ? ': ' + error.message : ''), 'error');
+      else toast('Booking ' + id + ' → ' + status, 'success');
+      loadBookings();
+    }
+
+    document.getElementById('bookings-wrap').addEventListener('change', function (e) {
+      if (!e.target.classList.contains('bk-status')) return;
+      e.target.blur();
+      updateBookingStatus(e.target.dataset.id, e.target.value);
+    });
+    document.getElementById('bookings-wrap').addEventListener('focusout', function () { if (bookingsStale) setTimeout(renderBookings, 0); });
+    document.getElementById('bk-search').addEventListener('input', renderBookings);
+    document.getElementById('bk-tabs').addEventListener('click', function (e) {
+      if (!e.target.dataset.view) return;
+      bookingView = e.target.dataset.view;
+      document.getElementById('bk-search').value = '';
+      document.querySelectorAll('.bk-tab').forEach(function (t) { t.classList.toggle('active', t === e.target); });
+      renderBookings();
+    });
+    document.getElementById('bk-export').addEventListener('click', function () {
+      // A leading = + - @ would run as a formula when opened in Excel or Sheets
+      var cell = function (v) { v = String(v == null ? '' : v); return '"' + (/^[=+\-@\t\r]/.test(v) ? "'" + v : v).replace(/"/g, '""') + '"'; };
+      var rows = [['Ref', 'Date', 'Time', 'Guests', 'Seating', 'Name', 'Phone', 'Email', 'Occasion', 'Order ahead', 'Total', 'Notes', 'Status']]
+        .concat(allBookings.map(function (b) { return [b.id, b.booking_date, b.booking_time, b.guests, b.area, b.name, b.phone, b.email, b.occasion, bookingItems(b), b.total, b.notes, b.status]; }));
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(function (r) { return r.map(cell).join(','); }).join('\r\n')], { type: 'text/csv' }));
+      a.download = 'kori-bookings-' + kitchenDate() + '.csv';
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    });
+
+    /* ── Guests: everyone who booked a table or ordered ── */
+    async function loadGuests() {
+      var res = await Promise.all([
+        sb.from('kori_bookings').select('name,phone,area,booking_date,status').limit(1000),
+        sb.from('kori_orders').select('customer_name,customer_phone,total,created_at,status').limit(1000)
+      ]);
+      var error = res[0].error || res[1].error;
+      if (error) { toast('Failed to load guests: ' + error.message, 'error'); return; }
+      var map = {};
+      var guest = function (phone, name, date) {
+        var key = phone.replace(/\D/g, '').slice(-9);
+        var g = map[key] || (map[key] = { name: name, phone: phone, visits: 0, orders: 0, spend: 0, last: '', areas: {} });
+        if (date >= g.last) { g.last = date; g.name = name; g.phone = phone; }
+        return g;
+      };
+      res[0].data.filter(isLive).forEach(function (b) {
+        var g = guest(b.phone, b.name, b.booking_date);
+        g.visits++;
+        if (b.area !== 'No preference') g.areas[b.area] = (g.areas[b.area] || 0) + 1;
+      });
+      res[1].data.filter(isLive).forEach(function (o) {
+        var g = guest(o.customer_phone, o.customer_name, o.created_at.slice(0, 10));
+        g.orders++; g.spend += Number(o.total || 0);
+      });
+      allGuests = Object.keys(map).map(function (k) { return map[k]; })
+        .sort(function (a, b) { return (b.visits + b.orders) - (a.visits + a.orders) || (b.last > a.last ? 1 : -1); });
+      renderGuests();
+    }
+
+    function renderGuests() {
+      var q = document.getElementById('guest-search').value.trim().toLowerCase();
+      var list = allGuests.filter(function (g) { return (g.name + ' ' + g.phone).toLowerCase().indexOf(q) !== -1; });
+      document.getElementById('guests-wrap').innerHTML = !list.length ? '<div class="empty-state">No guests found.</div>' :
+        '<table><thead><tr><th>Guest</th><th>Phone</th><th>Bookings</th><th>Takeaways</th><th>Takeaway total</th><th>Latest</th><th>Usual seating</th></tr></thead><tbody>' +
+        list.map(function (g) {
+          var area = Object.keys(g.areas).sort(function (a, b) { return g.areas[b] - g.areas[a]; })[0] || '—';
+          return '<tr><td class="td-name">' + esc(g.name) + '</td><td><a style="color:#4A5F2A" target="_blank" rel="noopener" href="https://wa.me/' + g.phone.replace(/\D/g, '') + '">' + esc(g.phone) + '</a></td>' +
+            '<td>' + g.visits + '</td><td>' + g.orders + '</td><td>$' + g.spend.toFixed(2) + '</td><td>' + esc(niceDate(g.last)) + '</td><td>' + esc(area) + '</td></tr>';
+        }).join('') + '</tbody></table>';
+    }
+    document.getElementById('guest-search').addEventListener('input', renderGuests);
 
     /* ── Photo upload ──────────────────────────────────── */
     var fCurrentFile     = null;

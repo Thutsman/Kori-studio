@@ -211,7 +211,10 @@
     // Isolated so any Supabase SDK error cannot crash the cart summary or time slots
     var sb = null;
     try {
-      if (window.supabase) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      // Always order as the public: a staff login left in this browser would be refused
+      if (window.supabase) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'kori-checkout-anon' }
+      });
     } catch (e) {
       console.warn('Supabase init failed — orders will not be saved to DB:', e);
     }

@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="favicon2.png" />
+  <link rel="apple-touch-icon" href="favicon2.png" />
+  <meta name="description" content="Reserve a table at Kori Studio, Bulawayo. Choose your date, time and where you'd like to sit, and order ahead if you like." />
+  <title>Reserve a Table — Kori Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --olive: #556B2F; --olive-deep: #4A5F2A; --ink: #2F3D1C; --night: #1E2418;
+      --cream: #FAF6F0; --gold: #B8956A; --terracotta: #A85F32;
+      --line: rgba(74,95,42,0.18); --muted: rgba(47,61,28,0.72);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { scroll-behavior: smooth; scroll-padding-top: 90px; }
+    body { margin: 0; font-family: 'Inter', system-ui, sans-serif; font-size: 15px; line-height: 1.55; color: var(--ink); background: var(--cream); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+    h1, h2, h3, legend { font-family: 'Cinzel', Georgia, serif; font-weight: 500; letter-spacing: 0.03em; margin: 0; }
+    p { margin: 0; }
+    a { color: var(--olive-deep); }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--olive-deep); outline-offset: 2px; }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+    .label { display: block; font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; font-weight: 600; color: var(--olive-deep); margin-bottom: 8px; }
+    .hint { font-size: 13px; color: var(--muted); }
+    .err { font-size: 13px; color: #A8321F; margin-top: 6px; }
+
+    .site-head { position: sticky; top: 0; z-index: 20; background: rgba(250,246,240,0.96); border-bottom: 1px solid var(--line); }
+    .site-head .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 68px; }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; font-family: 'Cinzel', serif; letter-spacing: 0.25em; text-transform: uppercase; font-size: 14px; color: var(--ink); }
+    .brand img { height: 42px; width: auto; }
+    .head-link { font-size: 12px; letter-spacing: 0.15em; text-transform: uppercase; font-weight: 500; text-decoration: none; padding: 12px 0; }
+    @media (max-width: 480px) { .brand span { display: none; } }
+
+    .intro { padding: 44px 0 32px; }
+    .intro h1 { font-size: clamp(30px, 6vw, 44px); line-height: 1.15; margin-bottom: 10px; }
+    .intro p { color: var(--muted); max-width: 54ch; }
+
+    .layout { display: grid; gap: 28px; align-items: start; padding-bottom: 72px; }
+    .layout > * { min-width: 0; }
+    @media (min-width: 940px) { .layout { grid-template-columns: minmax(0,1fr) 340px; gap: 44px; } .summary { position: sticky; top: 92px; } }
+
+    fieldset { border: 0; margin: 0; padding: 30px 0; min-width: 0; border-top: 1px solid var(--line); }
+    fieldset:first-of-type { border-top: 0; padding-top: 0; }
+    legend { padding: 0; font-size: 22px; float: left; width: 100%; margin-bottom: 4px; }
+    legend + * { clear: both; }
+    .group { margin-top: 20px; }
+    legend + .group { padding-top: 16px; }
+    details summary { list-style: none; cursor: pointer; }
+    details summary::-webkit-details-marker { display: none; }
+    details[open] summary { margin-bottom: 20px; }
+
+    .days { display: flex; gap: 8px; overflow-x: auto; padding: 3px 3px 12px; margin: 0 -3px; scrollbar-width: thin; }
+    .day { flex: 0 0 62px; padding: 9px 0; border: 1px solid var(--line); border-radius: 3px; background: #fff; text-align: center; font-size: 12px; color: var(--muted); }
+    .day b { display: block; font-family: 'Cinzel', serif; font-weight: 500; font-size: 22px; line-height: 1.25; color: var(--ink); }
+    .times { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+    .time { min-height: 44px; border: 1px solid var(--line); border-radius: 3px; background: #fff; font-variant-numeric: tabular-nums; }
+    .day:hover, .time:hover:not(:disabled), .area:hover { border-color: var(--olive-deep); }
+    [aria-pressed="true"].day, [aria-pressed="true"].time, [aria-pressed="true"].area { background: var(--olive-deep); border-color: var(--olive-deep); color: var(--cream); }
+    [aria-pressed="true"].day b, [aria-pressed="true"].area span { color: var(--cream); }
+    .time:disabled { color: rgba(47,61,28,0.35); background: transparent; text-decoration: line-through; cursor: not-allowed; }
+    .other-date { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .other-date .label { margin: 0; }
+
+    .areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px; }
+    .area { text-align: left; padding: 12px 14px; border: 1px solid var(--line); border-radius: 3px; background: #fff; font-weight: 500; }
+    .area span { display: block; font-weight: 400; font-size: 13px; color: var(--muted); line-height: 1.4; }
+
+    .field { width: 100%; padding: 12px 14px; border: 1px solid rgba(74,95,42,0.35); border-radius: 3px; background: #fff; font-size: 16px; }
+    .field.bad { border-color: #A8321F; }
+    textarea.field { min-height: 90px; resize: vertical; }
+    .cols { display: grid; gap: 18px; }
+    @media (min-width: 620px) { .cols { grid-template-columns: 1fr 1fr; } }
+    .phone { display: flex; gap: 8px; }
+    .phone .dial { width: 84px; flex: none; text-align: center; }
+    .stepper { display: inline-flex; align-items: center; border: 1px solid rgba(74,95,42,0.35); border-radius: 3px; background: #fff; }
+    .stepper button { width: 48px; height: 46px; border: 0; background: none; font-size: 20px; color: var(--olive-deep); }
+    .stepper output { min-width: 48px; text-align: center; font-family: 'Cinzel', serif; font-size: 20px; }
+
+    .cat-row { display: flex; gap: 6px; overflow-x: auto; padding: 3px 3px 10px; margin: 0 -3px; scrollbar-width: thin; }
+    .cat { flex: none; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px; background: none; font-size: 13px; }
+    .cat[aria-pressed="true"] { background: var(--olive-deep); color: var(--cream); border-color: var(--olive-deep); }
+    .dish { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 4px 16px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .dish h3 { font-family: inherit; font-size: 15px; letter-spacing: 0; font-weight: 500; }
+    .dish .price { font-family: 'Cinzel', serif; }
+    .qty { display: flex; align-items: center; }
+    .qty button { width: 44px; height: 44px; border: 1px solid rgba(74,95,42,0.35); border-radius: 3px; background: #fff; font-size: 18px; color: var(--olive-deep); }
+    .qty button:disabled { opacity: 0.35; cursor: not-allowed; }
+    .qty span { min-width: 32px; text-align: center; font-variant-numeric: tabular-nums; }
+    .notice { padding: 12px 14px; background: rgba(184,149,106,0.14); border-radius: 3px; font-size: 14px; margin: 10px 0; }
+
+    .summary { background: var(--night); color: var(--cream); border-radius: 3px; padding: 26px; }
+    .summary h2 { font-size: 18px; margin-bottom: 16px; }
+    .summary dl { margin: 0; }
+    .summary dl div { display: flex; justify-content: space-between; gap: 18px; padding: 8px 0; border-bottom: 1px solid rgba(250,246,240,0.1); }
+    .summary dt { color: rgba(250,246,240,0.65); }
+    .summary dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+    .summary ul { list-style: none; margin: 14px 0 0; padding: 0; font-size: 14px; }
+    .summary li { display: flex; justify-content: space-between; gap: 14px; padding: 4px 0; color: rgba(250,246,240,0.85); }
+    .summary .total { display: flex; justify-content: space-between; margin-top: 10px; font-family: 'Cinzel', serif; font-size: 18px; color: #D9B98F; }
+    .summary .hint { color: rgba(250,246,240,0.65); margin-top: 14px; }
+    .summary .err { color: #FFB9A8; }
+    .btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 50px; padding: 12px 20px; border: 1px solid var(--olive-deep); border-radius: 3px; background: var(--olive-deep); color: var(--cream); font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 600; text-decoration: none; text-align: center; transition: background 0.2s; }
+    .btn:hover { background: var(--olive); }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn.plain { background: transparent; color: var(--olive-deep); }
+    .btn.plain:hover { background: rgba(74,95,42,0.08); }
+    .summary .btn { margin-top: 18px; background: var(--cream); color: var(--ink); border-color: var(--cream); }
+    .summary .btn:hover { background: #fff; }
+
+    .done { max-width: 560px; margin: 0 auto; padding: 56px 0 80px; }
+    .done h1 { font-size: clamp(28px, 6vw, 38px); line-height: 1.2; margin-bottom: 12px; }
+    .done dl { margin: 26px 0; border-top: 1px solid var(--line); }
+    .done dl div { display: flex; justify-content: space-between; gap: 20px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .done dt { color: var(--muted); }
+    .done dd { margin: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere; }
+    .done .actions { display: grid; gap: 10px; }
+
+    footer { border-top: 1px solid var(--line); padding: 28px 0; font-size: 13px; color: var(--muted); }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+  </style>
+</head>
+<body>
+
+  <header class="site-head">
+    <div class="wrap">
+      <a class="brand" href="index.html" aria-label="Kori Studio home"><img src="logo2.png" alt="" width="42" height="42" /><span>Kori Studio</span></a>
+      <a class="head-link" href="menu.html">View Menu</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="booking">
+      <div class="intro">
+        <h1>Reserve a table</h1>
+        <p>Tell us when you're coming and how to reach you. We'll confirm on WhatsApp. Choosing a spot and ordering ahead are optional.</p>
+      </div>
+
+      <form class="layout" id="book-form" novalidate>
+        <div>
+          <fieldset id="when">
+            <legend>When</legend>
+            <p class="hint">Times are Bulawayo time.</p>
+            <div class="group">
+              <span class="label" id="l-day">Date</span>
+              <div class="days" id="days" role="group" aria-labelledby="l-day"></div>
+              <div class="other-date"><label class="label" for="date">Later date</label><input class="field" style="width:auto" type="date" id="date" /></div>
+            </div>
+            <div class="group">
+              <span class="label" id="l-time">Time</span>
+              <div class="times" id="times" role="group" aria-labelledby="l-time"></div>
+              <p class="err" id="when-err" role="alert"></p>
+            </div>
+            <div class="group cols">
+              <div>
+                <span class="label" id="l-guests">Guests</span>
+                <div class="stepper" role="group" aria-labelledby="l-guests">
+                  <button type="button" id="g-less" aria-label="Fewer guests">−</button>
+                  <output id="g-count" aria-live="polite">2</output>
+                  <button type="button" id="g-more" aria-label="More guests">+</button>
+                </div>
+              </div>
+              <div>
+                <label class="label" for="occasion">Occasion</label>
+                <select class="field" id="occasion">
+                  <option value="">Just a meal</option><option>Birthday</option><option>Anniversary</option><option>Date</option>
+                  <option>Family get-together</option><option>Business meeting</option><option>High tea</option><option>Something else</option>
+                </select>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Where you'd like to sit</legend>
+            <p class="hint">Optional. We'll do our best, or offer the closest match.</p>
+            <div id="areas"></div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Your details</legend>
+            <div class="group cols">
+              <div>
+                <label class="label" for="name">Full name</label>
+                <input class="field" id="name" type="text" autocomplete="name" maxlength="80" />
+                <p class="err" id="name-err" role="alert"></p>
+              </div>
+              <div>
+                <label class="label" for="phone">WhatsApp number</label>
+                <div class="phone">
+                  <input class="field dial" id="dial" type="tel" value="+263" autocomplete="tel-country-code" aria-label="Country code" maxlength="5" />
+                  <input class="field" id="phone" type="tel" autocomplete="tel-national" placeholder="77 123 4567" maxlength="18" />
+                </div>
+                <p class="err" id="phone-err" role="alert"></p>
+              </div>
+              <div>
+                <label class="label" for="email">Email (optional)</label>
+                <input class="field" id="email" type="email" autocomplete="email" maxlength="120" />
+              </div>
+            </div>
+            <div class="group">
+              <label class="label" for="notes">Notes for the team (optional)</label>
+              <textarea class="field" id="notes" maxlength="500" placeholder="Allergies, a high chair, how you'd like your eggs or steak…"></textarea>
+            </div>
+          </fieldset>
+
+          <fieldset id="ahead">
+            <legend>Order ahead</legend>
+            <p class="hint">Optional. You pay at the table, in US dollars. Add cooking choices in the notes above.</p>
+            <details class="group" id="menu-area">
+              <summary class="btn plain">Choose dishes and drinks</summary>
+              <label class="label" for="search">Find a dish or drink</label>
+              <input class="field" id="search" type="search" autocomplete="off" placeholder="Try wings or latte" style="margin-bottom:12px" />
+              <div class="cat-row" id="cats" role="group" aria-label="Menu sections"></div>
+              <div id="dishes"><p class="hint">Loading the menu…</p></div>
+            </details>
+          </fieldset>
+        </div>
+
+        <aside class="summary" aria-label="Your booking">
+          <h2>Your booking</h2>
+          <dl>
+            <div><dt>Date</dt><dd id="s-date">Choose a date</dd></div>
+            <div><dt>Time</dt><dd id="s-time">Choose a time</dd></div>
+            <div><dt>Guests</dt><dd id="s-guests">2</dd></div>
+            <div><dt>Seating</dt><dd id="s-area">No preference</dd></div>
+          </dl>
+          <div id="s-order" hidden>
+            <ul id="s-items"></ul>
+            <div class="total"><span>Order ahead</span><span id="s-total"></span></div>
+          </div>
+          <p class="err" id="form-err" role="alert"></p>
+          <button class="btn" type="submit" id="submit">Request this table</button>
+          <p class="hint">Your table is booked once we confirm it on WhatsApp.</p>
+        </aside>
+      </form>
+    </div>
+
+    <section class="done" id="done" hidden aria-labelledby="done-title">
+      <h1 id="done-title" tabindex="-1"></h1>
+      <p id="done-msg"></p>
+      <dl id="done-list"></dl>
+      <div class="actions">
+        <a class="btn" id="done-wa" target="_blank" rel="noopener">Send on WhatsApp</a>
+        <a class="btn plain" id="done-cal" target="_blank" rel="noopener">Add to Google Calendar</a>
+        <a class="btn plain" href="index.html">Back to home</a>
+      </div>
+    </section>
+  </main>
+
+  <footer><div class="wrap">Kori Studio · 16 Francis Warren, Ilanda, Bulawayo · <a href="tel:+263788436086">+263 78 843 6086</a></div></footer>
+
+  <script>
+  (function () {
+    var SUPABASE_URL = 'https://xourjibposchcfnsttuv.supabase.co';
+    var SUPABASE_KEY = 'sb_publishable_NppKXz3OXq5fsowbnQ4fTA_HrqS4HA1';
+    var KORI_WA = '263788436086';
+    var PLACE = 'Kori Studio, 16 Francis Warren, Ilanda, Bulawayo, Zimbabwe';
+
+    // Booking times. Change LAST_SLOT if the client wants later tables.
+    var FIRST_SLOT = 9 * 60, LAST_SLOT = 18 * 60 + 30, LEAD_MINUTES = 45;
+    var MAX_GUESTS = 60;
+
+    // When certain menu sections are served (0 = Sunday)
+    var SERVED = {
+      'breakfast': { until: '14:00', text: 'Breakfast is served 09:00–14:00.' },
+      'feasts':    { days: [4, 5, 6, 0], text: 'Fire & Feast is served Thursday to Sunday.' },
+      'high-tea':  { days: [1, 2, 3], from: '11:00', until: '16:00', text: 'High Tea is served Monday to Wednesday, 11:00–16:00.' }
+    };
+
+    var ZONES = [
+      ['Indoors', [['Monkey Room', 'A room of its own'], ['Conference Room', 'Private, for meetings and groups'], ['Main Area', 'In the heart of the café']]],
+      ['Veranda and front garden', [['Veranda', 'Covered, open to the garden'], ['Front Garden', 'Beside the fountain'], ['Whitehouse Table', 'The table at the Whitehouse']]],
+      ['Gardens and pavilion', [['Pavilion', 'The pavilion area'], ['Kori Wings Garden', 'Garden by the Kori wings'], ['Tented Area', 'Under canvas on the lawn'], ['Playground Side', 'Next to the playground']]]
+    ];
+    var NO_PREF = 'No preference';
+
+    // Never reuse a staff login from admin.html: guests always book as the public.
+    var sb = null;
+    try {
+      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'kori-book-anon' }
+      });
+    } catch (e) { console.warn('Supabase init failed:', e); }
+
+    var state = { date: '', time: '', guests: 2, area: NO_PREF, cart: {}, cat: '', q: '' };
+    var categories = [], dishes = [];
+
+    function $(id) { return document.getElementById(id); }
+    function el(tag, attrs, kids) {
+      var n = document.createElement(tag);
+      Object.keys(attrs || {}).forEach(function (k) {
+        var v = attrs[k];
+        if (v == null || v === false) return;
+        if (k === 'text') n.textContent = v;
+        else if (k === 'onclick') n.addEventListener('click', v);
+        else n.setAttribute(k, v === true ? '' : v);
+      });
+      (kids || []).forEach(function (c) { if (c) n.appendChild(c); });
+      return n;
+    }
+    function money(n) { return '$' + (n % 1 ? n.toFixed(2) : n); }
+    function pad(n) { return String(n).padStart(2, '0'); }
+
+    /* ── Dates in Bulawayo time (UTC+2, no daylight saving) ── */
+    var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    function localNow() { return new Date(Date.now() + 2 * 3600e3); }
+    function isoOf(d) { return d.toISOString().slice(0, 10); }
+    function dayOf(iso) { return new Date(iso + 'T12:00:00Z'); }
+    function nice(iso) { var d = dayOf(iso); return DOW[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MON[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); }
+    function minutes(t) { return +t.slice(0, 2) * 60 + +t.slice(3); }
+    function isPast(date, t) {
+      var n = localNow();
+      return date < isoOf(n) || (date === isoOf(n) && minutes(t) < n.getUTCHours() * 60 + n.getUTCMinutes() + LEAD_MINUTES);
+    }
+    function slots() {
+      var out = [];
+      for (var m = FIRST_SLOT; m <= LAST_SLOT; m += 30) out.push(pad(Math.floor(m / 60)) + ':' + pad(m % 60));
+      return out;
+    }
+
+    function drawDays() {
+      var box = $('days'), base = localNow().getTime();
+      box.textContent = '';
+      for (var i = 0; i < 14; i++) (function (i) {
+        var d = new Date(base + i * 864e5), iso = isoOf(d);
+        box.appendChild(el('button', { type: 'button', class: 'day', 'aria-pressed': String(iso === state.date), 'aria-label': nice(iso), onclick: function () { setDate(iso); } }, [
+          el('span', { text: i === 0 ? 'Today' : DOW[d.getUTCDay()] }), el('b', { text: d.getUTCDate() }), el('span', { text: MON[d.getUTCMonth()] })
+        ]));
+      })(i);
+      $('date').min = isoOf(localNow());
+      $('date').max = isoOf(new Date(base + 364 * 864e5));
+      $('date').value = state.date;
+    }
+    function drawTimes() {
+      var box = $('times');
+      box.textContent = '';
+      slots().forEach(function (t) {
+        box.appendChild(el('button', { type: 'button', class: 'time', text: t, disabled: isPast(state.date, t), 'aria-pressed': String(t === state.time), onclick: function () { state.time = t; $('when-err').textContent = ''; refreshWhen(); } }));
+      });
+    }
+    function setDate(iso) {
+      if (!/^\d{4}-\d\d-\d\d$/.test(iso) || iso < $('date').min || iso > $('date').max) { $('date').value = state.date; return; }
+      state.date = iso;
+      if (state.time && isPast(iso, state.time)) state.time = '';
+      refreshWhen();
+    }
+    // Redraw without losing keyboard focus on the button just pressed
+    function refreshWhen() {
+      var a = document.activeElement, box = a && a.closest && a.closest('#days, #times');
+      var idx = box ? Array.prototype.indexOf.call(box.children, a) : -1, left = $('days').scrollLeft;
+      drawDays(); drawTimes(); pruneCart(); drawDishes(); drawSummary();
+      $('days').scrollLeft = left;
+      if (idx > -1) box.children[idx].focus({ preventScroll: true });
+    }
+
+    function drawAreas() {
+      var box = $('areas');
+      box.textContent = '';
+      ZONES.concat([['', [[NO_PREF, 'Wherever is best on the day']]]]).forEach(function (z) {
+        box.appendChild(el('div', { class: 'group' }, [
+          z[0] ? el('span', { class: 'label', text: z[0] }) : null,
+          el('div', { class: 'areas' }, z[1].map(function (a) {
+            return el('button', { type: 'button', class: 'area', 'data-area': a[0], 'aria-pressed': String(a[0] === state.area), onclick: function () {
+              state.area = a[0];
+              box.querySelectorAll('.area').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.area === state.area)); });
+              drawSummary();
+            } }, [document.createTextNode(a[0]), el('span', { text: a[1] })]);
+          }))
+        ]));
+      });
+    }
+
+    /* ── Order ahead ── */
+    function dishName(d) {
+      if (d.pill_group) return d.name + ' (' + d.pill_group + ')';
+      if (d.subcategory === 'iced' && !/^iced/i.test(d.name)) return 'Iced ' + d.name;
+      return d.name;
+    }
+    function served(slug) {
+      var r = SERVED[slug];
+      if (!r) return true;
+      if (r.days && state.date && r.days.indexOf(dayOf(state.date).getUTCDay()) === -1) return false;
+      if (state.time && ((r.from && state.time < r.from) || (r.until && state.time >= r.until))) return false;
+      return true;
+    }
+    function dishById(id) { return dishes.find(function (d) { return d.id === id; }); }
+    function pruneCart() {
+      var gone = [];
+      Object.keys(state.cart).forEach(function (id) {
+        var d = dishById(id);
+        if (d && !served(d.category_slug)) { gone.push(dishName(d)); delete state.cart[id]; }
+      });
+      if (gone.length) state.removed = 'Removed from your order, as not served at that time: ' + gone.join(', ') + '.';
+      else state.removed = '';
+    }
+    function changeQty(id, by) {
+      var q = Math.max(0, Math.min(40, (state.cart[id] || 0) + by));
+      if (q) state.cart[id] = q; else delete state.cart[id];
+      state.removed = '';
+      drawDishes(); drawSummary();
+      var row = document.querySelector('[data-dish="' + id + '"]');
+      if (row) { var b = row.querySelector(by < 0 && q ? '.less' : '.more'); if (b) b.focus({ preventScroll: true }); }
+    }
+    function drawCats() {
+      var box = $('cats');
+      box.textContent = '';
+      categories.forEach(function (c) {
+        box.appendChild(el('button', { type: 'button', class: 'cat', text: c.name, 'aria-pressed': String(!state.q && c.slug === state.cat), onclick: function () {
+          state.cat = c.slug; state.q = ''; $('search').value = '';
+          var i = Array.prototype.indexOf.call(box.children, this), left = box.scrollLeft;
+          drawCats(); drawDishes(); box.scrollLeft = left; box.children[i].focus({ preventScroll: true });
+        } }));
+      });
+    }
+    function drawDishes() {
+      if (!dishes.length) return;
+      var box = $('dishes'), q = state.q.toLowerCase();
+      box.textContent = '';
+      if (state.removed) box.appendChild(el('p', { class: 'notice', role: 'status', text: state.removed }));
+      var list = dishes.filter(function (d) {
+        return q ? (dishName(d) + ' ' + (d.description || '')).toLowerCase().indexOf(q) > -1 : d.category_slug === state.cat;
+      });
+      if (!q && !served(state.cat)) box.appendChild(el('p', { class: 'notice', text: SERVED[state.cat].text + ' Change your date or time to order from it.' }));
+      if (!list.length) box.appendChild(el('p', { class: 'hint', text: 'Nothing matches. Try a shorter word.' }));
+      list.forEach(function (d) {
+        var n = state.cart[d.id] || 0, name = dishName(d), ok = served(d.category_slug);
+        box.appendChild(el('div', { class: 'dish', 'data-dish': d.id }, [
+          el('div', {}, [el('h3', { text: name }), d.description ? el('p', { class: 'hint', text: d.description }) : null, q && !ok ? el('p', { class: 'hint', text: SERVED[d.category_slug].text }) : null]),
+          el('span', { class: 'price', text: money(d.price) }),
+          el('div', { class: 'qty' }, [
+            n ? el('button', { type: 'button', class: 'less', text: '−', 'aria-label': 'Remove one ' + name, onclick: function () { changeQty(d.id, -1); } }) : null,
+            n ? el('span', { text: n }) : null,
+            el('button', { type: 'button', class: 'more', text: '+', disabled: !ok, 'aria-label': 'Add ' + name, onclick: function () { changeQty(d.id, 1); } })
+          ])
+        ]));
+      });
+    }
+    async function loadMenu() {
+      try {
+        var res = await Promise.all([
+          sb.from('kori_menu_categories').select('*').eq('is_active', true).order('sort_order'),
+          sb.from('kori_menu_items').select('*').eq('available', true).order('sort_order')
+        ]);
+        if (res[0].error || res[1].error) throw res[0].error || res[1].error;
+        dishes = res[1].data.filter(function (d) { return d.price != null; }).map(function (d) { d.price = Number(d.price); return d; });
+        categories = res[0].data.filter(function (c) { return dishes.some(function (d) { return d.category_slug === c.slug; }); });
+        if (!categories.length) throw new Error('empty menu');
+        state.cat = categories[0].slug;
+        drawCats(); drawDishes();
+      } catch (e) {
+        console.error('Menu load error:', e);
+        $('menu-area').replaceWith(el('p', { class: 'hint', text: "The menu couldn't load, but you can still request a table and order when you arrive." }));
+      }
+    }
+
+    /* ── Summary ── */
+    function cartItems() {
+      return dishes.filter(function (d) { return state.cart[d.id]; }).map(function (d) {
+        var cat = categories.find(function (c) { return c.slug === d.category_slug; });
+        return { id: d.id, qty: state.cart[d.id], name: dishName(d), price: d.price, category: cat ? cat.name : '' };
+      });
+    }
+    function totalOf(items) { return items.reduce(function (s, i) { return s + i.price * i.qty; }, 0); }
+    function drawSummary() {
+      var items = cartItems();
+      $('s-date').textContent = state.date ? nice(state.date) : 'Choose a date';
+      $('s-time').textContent = state.time || 'Choose a time';
+      $('s-guests').textContent = state.guests;
+      $('g-count').textContent = state.guests;
+      $('s-area').textContent = state.area;
+      $('s-order').hidden = !items.length;
+      $('s-items').textContent = '';
+      items.forEach(function (i) { $('s-items').appendChild(el('li', {}, [el('span', { text: i.qty + ' × ' + i.name }), el('span', { text: money(i.price * i.qty) })])); });
+      $('s-total').textContent = money(totalOf(items));
+    }
+
+    /* ── Submit ── */
+    function newRef() {
+      var abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(6));
+      return 'KB-' + Array.from(r, function (n) { return abc[n % 32]; }).join('');
+    }
+    function itemsLine(b) { return b.items.map(function (i) { return i.qty + '× ' + i.name; }).join(', '); }
+    function waText(b) {
+      return ['*TABLE REQUEST: ' + b.id + '*', '', 'Name: ' + b.name, 'Phone: ' + b.phone, 'Date: ' + nice(b.booking_date) + ', ' + b.booking_time, 'Guests: ' + b.guests, 'Seating: ' + b.area]
+        .concat(b.occasion ? ['Occasion: ' + b.occasion] : [], b.items.length ? ['Order ahead: ' + itemsLine(b) + ' (' + money(b.total) + ')'] : [], b.notes ? ['Notes: ' + b.notes] : []).join('\n');
+    }
+    function calendarLink(b) {
+      var p = b.booking_date.split('-').map(Number), m = minutes(b.booking_time);
+      var start = Date.UTC(p[0], p[1] - 1, p[2], 0, m) - 2 * 3600e3;
+      function f(ms) { return new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, ''); }
+      return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('Table at Kori Studio (' + b.guests + ')') +
+        '&dates=' + f(start) + '/' + f(start + 2 * 3600e3) + '&location=' + encodeURIComponent(PLACE) +
+        '&details=' + encodeURIComponent('Requested. Ref ' + b.id + '\nSeating: ' + b.area + '\nKori WhatsApp +263 78 843 6086');
+    }
+    function setErr(field, msg) {
+      $(field + '-err').textContent = msg;
+      if (field !== 'when') { $(field).classList.toggle('bad', !!msg); $(field).setAttribute('aria-invalid', String(!!msg)); }
+    }
+
+    async function submit(e) {
+      e.preventDefault();
+      var name = $('name').value.trim();
+      var dial = $('dial').value.replace(/[^\d+]/g, '') || '+263';
+      if (dial[0] !== '+') dial = '+' + dial;
+      var phone = $('phone').value.replace(/\D/g, '').replace(/^0+/, '');
+      // Someone may type the country code again in the number box
+      if (phone.length > 9 && phone.indexOf(dial.slice(1)) === 0) phone = phone.slice(dial.length - 1);
+      if (state.time && isPast(state.date, state.time)) { state.time = ''; refreshWhen(); }
+
+      setErr('when', state.time ? '' : 'Choose a time for your table.');
+      setErr('name', name.length >= 2 ? '' : 'Enter your name.');
+      setErr('phone', /^\+\d{1,4}$/.test(dial) && /^\d{7,14}$/.test(phone) ? '' : 'Enter a WhatsApp number, like 77 123 4567.');
+      var first = $('when-err').textContent ? 'when' : $('name-err').textContent ? 'name' : $('phone-err').textContent ? 'phone' : '';
+      $('form-err').textContent = first ? 'Some details are missing. We\'ve marked them for you.' : '';
+      if (first === 'when') {
+        $('times').scrollIntoView({ block: 'center' });
+        var t = document.querySelector('.time:not(:disabled)'); if (t) t.focus({ preventScroll: true });
+        return;
+      }
+      if (first) { $(first).focus(); return; }
+
+      var items = cartItems();
+      var b = {
+        id: newRef(), name: name, phone: dial + phone, email: $('email').value.trim() || null,
+        booking_date: state.date, booking_time: state.time, guests: state.guests, area: state.area,
+        occasion: $('occasion').value || null, notes: $('notes').value.trim() || null, items: items, total: totalOf(items)
+      };
+      var btn = $('submit');
+      btn.disabled = true; btn.textContent = 'Sending…';
+      var saved = false;
+      try {
+        var res = await Promise.race([
+          sb.from('kori_bookings').insert(b),
+          new Promise(function (r) { setTimeout(function () { r({ error: { message: 'timeout' } }); }, 10000); })
+        ]);
+        if (res.error) console.error('Booking save error:', res.error);
+        saved = !res.error;
+      } catch (err) { console.error('Booking save error:', err); }
+      showDone(b, saved);
+    }
+
+    function showDone(b, saved) {
+      $('booking').hidden = true;
+      $('done').hidden = false;
+      $('done-title').textContent = saved ? 'We have your request' : 'One more step';
+      $('done-msg').textContent = saved
+        ? 'We\'ll confirm your table on WhatsApp. For a quicker reply, send us the request there too.'
+        : 'We couldn\'t save your request online. Please send it to us on WhatsApp so we can book your table.';
+      $('done-list').textContent = '';
+      [['Reference', b.id], ['Date', nice(b.booking_date)], ['Time', b.booking_time], ['Guests', b.guests], ['Seating', b.area]]
+        .concat(b.items.length ? [['Order ahead', itemsLine(b) + ' · ' + money(b.total)]] : [])
+        .forEach(function (r) { $('done-list').appendChild(el('div', {}, [el('dt', { text: r[0] }), el('dd', { text: r[1] })])); });
+      $('done-wa').href = 'https://wa.me/' + KORI_WA + '?text=' + encodeURIComponent(waText(b));
+      $('done-cal').href = calendarLink(b);
+      window.scrollTo(0, 0);
+      $('done-title').focus({ preventScroll: true });
+    }
+
+    /* ── Start ── */
+    var now = localNow();
+    state.date = isPast(isoOf(now), slots()[slots().length - 1]) ? isoOf(new Date(now.getTime() + 864e5)) : isoOf(now);
+    $('date').addEventListener('change', function () { setDate(this.value); });
+    $('g-less').addEventListener('click', function () { state.guests = Math.max(1, state.guests - 1); drawSummary(); });
+    $('g-more').addEventListener('click', function () { state.guests = Math.min(MAX_GUESTS, state.guests + 1); drawSummary(); });
+    $('search').addEventListener('input', function () { state.q = this.value.trim(); drawCats(); drawDishes(); });
+    $('search').addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+    $('book-form').addEventListener('submit', submit);
+    drawDays(); drawTimes(); drawAreas(); drawSummary(); loadMenu();
+  })();
+  </script>
+</body>
+</html>
