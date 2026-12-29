@@ -1,0 +1,3 @@
+# Database scripts and server code are not part of the website
+*.sql
+supabase/

@@ -4,6 +4,9 @@
   var CLOSED_FROM = '2026-12-29', REOPENS = '2026-12-31';
 
   function dateIn(days) { return new Date(Date.now() + 2 * 3600e3 + days * 864e5).toISOString().slice(0, 10); }
+  // Used by the booking page so nobody can reserve a closed day
+  window.KORI_CLOSED_ON = function (iso) { return iso >= CLOSED_FROM && iso < REOPENS; };
+
   var today = dateIn(0), tomorrow = dateIn(1);
   if (today < CLOSED_FROM || today >= REOPENS) return;
 

@@ -58,6 +58,7 @@
     details[open] summary { margin-bottom: 20px; }
 
     .days { display: flex; gap: 8px; overflow-x: auto; padding: 3px 3px 12px; margin: 0 -3px; scrollbar-width: thin; }
+    .day:disabled { opacity: .4; cursor: not-allowed; }
     .day { flex: 0 0 62px; padding: 9px 0; border: 1px solid var(--line); border-radius: 3px; background: #fff; text-align: center; font-size: 12px; color: var(--muted); }
     .day b { display: block; font-family: 'Cinzel', serif; font-weight: 500; font-size: 22px; line-height: 1.25; color: var(--ink); }
     .times { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
@@ -129,6 +130,7 @@
 </head>
 <body>
 
+  <script src="closure.js"></script>
   <header class="site-head">
     <div class="wrap">
       <a class="brand" href="index.html" aria-label="Kori Studio home"><img src="logo2.png" alt="" width="42" height="42" /><span>Kori Studio</span></a>
@@ -316,9 +318,10 @@
     function dayOf(iso) { return new Date(iso + 'T12:00:00Z'); }
     function nice(iso) { var d = dayOf(iso); return DOW[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MON[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); }
     function minutes(t) { return +t.slice(0, 2) * 60 + +t.slice(3); }
+    function isClosed(iso) { return !!(window.KORI_CLOSED_ON && window.KORI_CLOSED_ON(iso)); }
     function isPast(date, t) {
       var n = localNow();
-      return date < isoOf(n) || (date === isoOf(n) && minutes(t) < n.getUTCHours() * 60 + n.getUTCMinutes() + LEAD_MINUTES);
+      return isClosed(date) || date < isoOf(n) || (date === isoOf(n) && minutes(t) < n.getUTCHours() * 60 + n.getUTCMinutes() + LEAD_MINUTES);
     }
     function slots() {
       var out = [];
@@ -331,8 +334,8 @@
       box.textContent = '';
       for (var i = 0; i < 14; i++) (function (i) {
         var d = new Date(base + i * 864e5), iso = isoOf(d);
-        box.appendChild(el('button', { type: 'button', class: 'day', 'aria-pressed': String(iso === state.date), 'aria-label': nice(iso), onclick: function () { setDate(iso); } }, [
-          el('span', { text: i === 0 ? 'Today' : DOW[d.getUTCDay()] }), el('b', { text: d.getUTCDate() }), el('span', { text: MON[d.getUTCMonth()] })
+        box.appendChild(el('button', { type: 'button', class: 'day', 'aria-pressed': String(iso === state.date), disabled: isClosed(iso), 'aria-label': nice(iso) + (isClosed(iso) ? ', closed' : ''), onclick: function () { setDate(iso); } }, [
+          el('span', { text: isClosed(iso) ? 'Closed' : i === 0 ? 'Today' : DOW[d.getUTCDay()] }), el('b', { text: d.getUTCDate() }), el('span', { text: MON[d.getUTCMonth()] })
         ]));
       })(i);
       $('date').min = isoOf(localNow());
@@ -348,6 +351,8 @@
     }
     function setDate(iso) {
       if (!/^\d{4}-\d\d-\d\d$/.test(iso) || iso < $('date').min || iso > $('date').max) { $('date').value = state.date; return; }
+      if (isClosed(iso)) { $('date').value = state.date; $('when-err').textContent = 'We\'re closed that day. Please choose another.'; return; }
+      $('when-err').textContent = '';
       state.date = iso;
       if (state.time && isPast(iso, state.time)) state.time = '';
       refreshWhen();
@@ -566,7 +571,11 @@
 
     /* ── Start ── */
     var now = localNow();
-    state.date = isPast(isoOf(now), slots()[slots().length - 1]) ? isoOf(new Date(now.getTime() + 864e5)) : isoOf(now);
+    // Start on the first day that still has a time free
+    for (var ahead = 0; ahead < 60; ahead++) {
+      state.date = isoOf(new Date(now.getTime() + ahead * 864e5));
+      if (!isPast(state.date, slots()[slots().length - 1])) break;
+    }
     $('date').addEventListener('change', function () { setDate(this.value); });
     $('g-less').addEventListener('click', function () { state.guests = Math.max(1, state.guests - 1); drawSummary(); });
     $('g-more').addEventListener('click', function () { state.guests = Math.min(MAX_GUESTS, state.guests + 1); drawSummary(); });
