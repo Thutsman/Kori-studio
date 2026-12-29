@@ -444,27 +444,12 @@
           View Menu
         </a>
 
-        <button id="mobile-menu-btn" type="button" class="nav-icon-btn lg:hidden p-2.5 rounded-sm border transition-colors duration-300" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path id="menu-icon-open" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 6h16M4 12h16M4 18h16"/>
-          </svg>
-        </button>
+        <span data-nav></span>
       </div>
     </nav>
 
-    <!-- Mobile Menu -->
-    <div id="mobile-menu" class="lg:hidden hidden border-t border-olive-deep/15 dark:border-cream-light/15 bg-cream-light dark:bg-[#1E2418] backdrop-blur-xl">
-      <div class="max-w-7xl mx-auto px-5 py-8 flex flex-col gap-6">
-        <a href="#about" class="mobile-nav-link text-sm tracking-[0.2em] uppercase font-medium text-[#2F3D1C] dark:text-cream-light">About</a>
-        <a href="menu.html" class="mobile-nav-link text-sm tracking-[0.2em] uppercase font-medium text-[#2F3D1C] dark:text-cream-light">Menu</a>
-        <a href="#gallery" class="mobile-nav-link text-sm tracking-[0.2em] uppercase font-medium text-[#2F3D1C] dark:text-cream-light">Gallery</a>
-        <a href="#art" class="mobile-nav-link text-sm tracking-[0.2em] uppercase font-medium text-[#2F3D1C] dark:text-cream-light">Art & Creativity</a>
-        <a href="#visit" class="mobile-nav-link text-sm tracking-[0.2em] uppercase font-medium text-[#2F3D1C] dark:text-cream-light">Visit Us</a>
-        <a href="book.html" class="mobile-nav-link text-sm tracking-[0.2em] uppercase font-medium text-[#2F3D1C] dark:text-cream-light">Reserve a Table</a>
-        <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="text-sm tracking-[0.2em] uppercase font-medium text-terracotta">Instagram</a>
-      </div>
-    </div>
   </header>
+  <script data-home src="nav.js"></script>
 
   <main id="main">
 
@@ -1036,23 +1021,6 @@
       themeToggle.addEventListener('click', () => {
         setTheme(!html.classList.contains('dark'));
         onScroll();
-      });
-
-      // ── Mobile menu ───────────────────────────────────────────────────────
-      const mobileMenuBtn = document.getElementById('mobile-menu-btn');
-      const mobileMenu    = document.getElementById('mobile-menu');
-
-      mobileMenuBtn.addEventListener('click', () => {
-        const isOpen = !mobileMenu.classList.contains('hidden');
-        mobileMenu.classList.toggle('hidden');
-        mobileMenuBtn.setAttribute('aria-expanded', String(!isOpen));
-      });
-
-      document.querySelectorAll('.mobile-nav-link').forEach(link => {
-        link.addEventListener('click', () => {
-          mobileMenu.classList.add('hidden');
-          mobileMenuBtn.setAttribute('aria-expanded', 'false');
-        });
       });
 
       // ── Header scroll effect ──────────────────────────────────────────────
