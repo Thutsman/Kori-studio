@@ -80,6 +80,8 @@
 
     .areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px; }
     .area { text-align: left; padding: 12px 14px; border: 1px solid var(--line); border-radius: 3px; background: #fff; font-weight: 500; }
+    .area:disabled { opacity: 0.6; cursor: not-allowed; }
+    .area .left { font-weight: 600; }
     .area span { display: block; font-weight: 400; font-size: 13px; color: var(--muted); line-height: 1.4; }
 
     .field { width: 100%; padding: 12px 14px; border: 1px solid rgba(74,95,42,0.35); border-radius: 3px; background: #fff; font-size: 16px; }
@@ -217,7 +219,8 @@
 
           <fieldset>
             <legend>Where you'd like to sit</legend>
-            <p class="hint">Optional. We'll do our best, or offer the closest match.</p>
+            <p class="hint" id="area-hint">Optional. We'll do our best, or offer the closest match.</p>
+            <p class="err" id="area-err" role="alert"></p>
             <div id="areas"></div>
           </fieldset>
 
@@ -312,8 +315,9 @@
       'high-tea':  { days: [1, 2, 3], from: '11:00', until: '16:00', text: 'High Tea is served Monday to Wednesday, 11:00–16:00.' }
     };
 
+    // Used only if the live seating list can't be loaded
     var ZONES = [
-      ['Indoors', [['Monkey Room', 'A room of its own'], ['Conference Room', 'Private, for meetings and groups'], ['Main Area', 'In the heart of the café']]],
+      ['Indoors', [['Monkey Room', 'A room of its own'], ['Main Area', 'In the heart of the café']]],
       ['Veranda and front garden', [['Veranda', 'Covered, open to the garden'], ['Front Garden', 'Beside the fountain'], ['Whitehouse Table', 'The table at the Whitehouse']]],
       ['Gardens and pavilion', [['Pavilion', 'The pavilion area'], ['Kori Wings Garden', 'Garden by the Kori wings'], ['Tented Area', 'Under canvas on the lawn'], ['Playground Side', 'Next to the playground']]]
     ];
@@ -398,25 +402,65 @@
       var a = document.activeElement, box = a && a.closest && a.closest('#days, #times');
       var idx = box ? Array.prototype.indexOf.call(box.children, a) : -1, left = $('days').scrollLeft;
       drawDays(); drawTimes(); pruneCart(); drawDishes(); drawSummary();
+      $('area-err').textContent = ''; drawAreas(); loadSeating();
       $('days').scrollLeft = left;
       if (idx > -1) box.children[idx].focus({ preventScroll: true });
     }
 
+    /* ── Seating and seats left ── */
+    var seating = null, seatingFor = '', seatingAsk = 0;
+
+    // Seats left are only known once a time is chosen, and only for areas that have been counted
+    function seatsLeft(name) {
+      var a = seating && state.time && seatingFor === state.date + ' ' + state.time && seating.find(function (x) { return x.name === name; });
+      return a && a.seats_left != null ? a.seats_left : null;
+    }
+    async function loadSeating() {
+      if (!sb) return;
+      var ask = ++seatingAsk, key = state.date + ' ' + state.time;
+      try {
+        var res = await sb.rpc('kori_seating', { p_date: state.date, p_time: state.time || null });
+        // Ignore a slow answer for a time the guest has already changed
+        if (ask !== seatingAsk || res.error || !res.data.length) return;
+        seating = res.data; seatingFor = key;
+        ZONES = [];
+        seating.forEach(function (a) {
+          var z = ZONES.find(function (x) { return x[0] === a.zone; });
+          if (!z) ZONES.push(z = [a.zone, []]);
+          z[1].push([a.name, a.description]);
+        });
+        checkArea();
+      } catch (err) { console.warn('Seating load failed:', err); }
+    }
+    // Let go of an area that no longer fits the group
+    function checkArea() {
+      var listed = state.area === NO_PREF || ZONES.some(function (z) { return z[1].some(function (a) { return a[0] === state.area; }); });
+      var left = seatsLeft(state.area);
+      if (!listed || (left != null && left < state.guests)) {
+        $('area-err').textContent = state.area + (!listed ? ' can\'t be booked.' : left ? ' has only ' + left + (left === 1 ? ' seat' : ' seats') + ' left at ' + state.time + '.' : ' is full at ' + state.time + '.') + ' Please choose another area or time.';
+        state.area = NO_PREF;
+      }
+      drawAreas(); drawSummary();
+    }
     function drawAreas() {
-      var box = $('areas');
+      var box = $('areas'), focused = document.activeElement && document.activeElement.dataset.area;
       box.textContent = '';
       ZONES.concat([['', [[NO_PREF, 'Wherever is best on the day']]]]).forEach(function (z) {
         box.appendChild(el('div', { class: 'group' }, [
           z[0] ? el('span', { class: 'label', text: z[0] }) : null,
           el('div', { class: 'areas' }, z[1].map(function (a) {
-            return el('button', { type: 'button', class: 'area', 'data-area': a[0], 'aria-pressed': String(a[0] === state.area), onclick: function () {
+            var left = seatsLeft(a[0]);
+            return el('button', { type: 'button', class: 'area', 'data-area': a[0], disabled: left != null && left < state.guests, 'aria-pressed': String(a[0] === state.area), onclick: function () {
               state.area = a[0];
+              $('area-err').textContent = '';
               box.querySelectorAll('.area').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.area === state.area)); });
               drawSummary();
-            } }, [document.createTextNode(a[0]), el('span', { text: a[1] })]);
+            } }, [document.createTextNode(a[0]), a[1] ? el('span', { text: a[1] }) : null,
+              left == null ? null : el('span', { class: 'left', text: left === 0 ? 'Full at ' + state.time : left < state.guests ? 'Only ' + left + ' left at ' + state.time : left + (left === 1 ? ' seat left' : ' seats left') })]);
           }))
         ]));
       });
+      if (focused) { var f = box.querySelector('[data-area="' + focused + '"]'); if (f) f.focus({ preventScroll: true }); }
     }
 
     /* ── Order ahead ── */
@@ -538,7 +582,7 @@
       var start = Date.UTC(p[0], p[1] - 1, p[2], 0, m) - 2 * 3600e3;
       function f(ms) { return new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, ''); }
       return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('Table at Kori Studio (' + b.guests + ')') +
-        '&dates=' + f(start) + '/' + f(start + 2 * 3600e3) + '&location=' + encodeURIComponent(PLACE) +
+        '&dates=' + f(start) + '/' + f(start + 1.5 * 3600e3) + '&location=' + encodeURIComponent(PLACE) +
         '&details=' + encodeURIComponent('Requested. Ref ' + b.id + '\nSeating: ' + b.area + '\nKori WhatsApp +263 78 843 6086');
     }
     function setErr(field, msg) {
@@ -575,8 +619,9 @@
         occasion: $('occasion').value || null, notes: $('notes').value.trim() || null, items: items, total: totalOf(items)
       };
       var btn = $('submit');
+      var btnText = btn.textContent;
       btn.disabled = true; btn.textContent = 'Sending…';
-      var saved = false;
+      var saved = false, taken = false;
       try {
         var res = await Promise.race([
           sb.from('kori_bookings').insert(b),
@@ -584,7 +629,16 @@
         ]);
         if (res.error) console.error('Booking save error:', res.error);
         saved = !res.error;
+        taken = !!res.error && /KORI_(FULL|AREA_CLOSED)/.test(res.error.message);
       } catch (err) { console.error('Booking save error:', err); }
+      if (taken) {
+        // Someone else took the seats while this guest was filling in the form
+        btn.disabled = false; btn.textContent = btnText;
+        state.area = NO_PREF; drawAreas(); drawSummary(); loadSeating();
+        $('area-err').textContent = 'Sorry, ' + b.area + ' was just taken for that time. Please choose another area or time. Your details are still here.';
+        $('area-hint').scrollIntoView({ block: 'center' });
+        return;
+      }
       showDone(b, saved);
     }
 
@@ -613,12 +667,12 @@
       if (!isPast(state.date, slots()[slots().length - 1])) break;
     }
     $('date').addEventListener('change', function () { setDate(this.value); });
-    $('g-less').addEventListener('click', function () { state.guests = Math.max(1, state.guests - 1); drawSummary(); });
-    $('g-more').addEventListener('click', function () { state.guests = Math.min(MAX_GUESTS, state.guests + 1); drawSummary(); });
+    $('g-less').addEventListener('click', function () { state.guests = Math.max(1, state.guests - 1); $('area-err').textContent = ''; checkArea(); });
+    $('g-more').addEventListener('click', function () { state.guests = Math.min(MAX_GUESTS, state.guests + 1); $('area-err').textContent = ''; checkArea(); });
     $('search').addEventListener('input', function () { state.q = this.value.trim(); drawCats(); drawDishes(); });
     $('search').addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
     $('book-form').addEventListener('submit', submit);
-    drawDays(); drawTimes(); drawAreas(); drawSummary(); loadMenu();
+    drawDays(); drawTimes(); drawAreas(); drawSummary(); loadMenu(); loadSeating();
   })();
   </script>
 </body>

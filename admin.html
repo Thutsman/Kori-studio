@@ -830,6 +830,11 @@
         <div class="content-header" style="margin-top:0;"><h2>Guests</h2></div>
         <div class="table-wrap" id="guests-wrap"><div class="spinner-wrap"><div class="spinner"></div></div></div>
       </div>
+      <div id="seating-panel" style="display:none;">
+        <div class="content-header"><h2>Seating</h2></div>
+        <p style="margin:-0.5rem 0 1rem;font-size:0.9rem;line-height:1.5;">Each booking holds its seats for 1 hour 30 minutes. Leave seats empty if you haven't counted an area: guests can still request it, and you check by hand.</p>
+        <div class="table-wrap" id="seating-wrap"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+      </div>
       <!-- Orders panel -->
       <div id="orders-panel" style="display:none;">
         <!-- Analytics bar -->
@@ -1085,6 +1090,7 @@
       tabsEl.innerHTML = '<button class="cat-tab" data-slug="__orders__">Orders</button>' +
         '<button class="cat-tab" data-slug="__bookings__">Bookings</button>' +
         '<button class="cat-tab" data-slug="__guests__">Guests</button>' +
+        '<button class="cat-tab" data-slug="__seating__">Seating</button>' +
         categories.map(function (cat) {
           return '<button class="cat-tab" data-slug="' + esc(cat.slug) + '">' + esc(cat.name) + '</button>';
         }).join('');
@@ -1163,13 +1169,15 @@
 
       document.getElementById('bookings-panel').style.display = slug === '__bookings__' ? 'block' : 'none';
       document.getElementById('guests-panel').style.display = slug === '__guests__' ? 'block' : 'none';
+      document.getElementById('seating-panel').style.display = slug === '__seating__' ? 'block' : 'none';
       if (slug !== '__bookings__') unsubscribeFromBookings();
-      if (slug === '__bookings__' || slug === '__guests__') {
+      if (slug === '__bookings__' || slug === '__guests__' || slug === '__seating__') {
         unsubscribeFromOrders();
         document.getElementById('menu-panel').style.display = 'none';
         document.getElementById('orders-panel').style.display = 'none';
         if (slug === '__bookings__') { loadBookings(); subscribeToBookings(); }
-        else loadGuests();
+        else if (slug === '__guests__') loadGuests();
+        else loadSeating();
         return;
       }
 
@@ -1652,7 +1660,7 @@
       var f = function (ms) { return new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, ''); };
       var details = [b.phone, 'Seating: ' + b.area, b.occasion, bookingItems(b) && 'Order ahead: ' + bookingItems(b), b.notes && 'Notes: ' + b.notes, 'Ref ' + b.id].filter(Boolean).join('\n');
       return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(b.name + ' · ' + b.guests + ' guests') +
-        '&dates=' + f(start) + '/' + f(start + 2 * 3600e3) + '&details=' + encodeURIComponent(details);
+        '&dates=' + f(start) + '/' + f(start + 1.5 * 3600e3) + '&details=' + encodeURIComponent(details);
     }
 
     async function updateBookingStatus(id, status) {
@@ -1731,6 +1739,30 @@
         }).join('') + '</tbody></table>';
     }
     document.getElementById('guest-search').addEventListener('input', renderGuests);
+
+    /* ── Seating ───────────────────────────────────────── */
+    async function loadSeating() {
+      var wrap = document.getElementById('seating-wrap');
+      var { data, error } = await sb.from('kori_areas').select('*').order('sort_order');
+      if (error) { wrap.innerHTML = '<div class="empty-state">The seating list could not be loaded.</div>'; return; }
+      wrap.innerHTML = '<table><thead><tr><th>Area</th><th>Seats</th><th>Bookable</th></tr></thead><tbody>' + data.map(function (a) {
+        return '<tr><td class="td-name">' + esc(a.name) + '</td>' +
+          '<td><input class="order-search-input" style="width:90px;min-width:0;" type="number" inputmode="numeric" min="0" max="500" placeholder="?" aria-label="Seats in ' + esc(a.name) + '" data-name="' + esc(a.name) + '" value="' + (a.seats == null ? '' : a.seats) + '" /></td>' +
+          '<td><label class="toggle toggle-wrap"><input type="checkbox" class="seat-on" aria-label="' + esc(a.name) + ' can be booked" data-name="' + esc(a.name) + '"' + (a.bookable ? ' checked' : '') + ' /><span class="toggle-slider"></span></label></td></tr>';
+      }).join('') + '</tbody></table>';
+    }
+    document.getElementById('seating-wrap').addEventListener('change', async function (e) {
+      var t = e.target, change;
+      if (t.classList.contains('seat-on')) change = { bookable: t.checked };
+      else {
+        var v = t.value.trim();
+        if (t.validity.badInput || (v && !/^\d+$/.test(v)) || +v > 500) { toast('Enter a whole number from 0 to 500', 'error'); loadSeating(); return; }
+        change = { seats: v === '' ? null : +v };
+      }
+      var { data, error } = await sb.from('kori_areas').update(change).eq('name', t.dataset.name).select('name');
+      if (error || !data.length) { toast('Update failed' + (error ? ': ' + error.message : ''), 'error'); loadSeating(); }
+      else toast(t.dataset.name + ' updated', 'success');
+    });
 
     /* ── Photo upload ──────────────────────────────────── */
     var fCurrentFile     = null;
