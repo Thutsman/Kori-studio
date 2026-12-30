@@ -159,6 +159,8 @@
       font-family: 'Inter', system-ui, sans-serif;
     }
     .cat-tab:hover { color: #4A5F2A; }
+    .tab-badge { display: inline-block; min-width: 20px; margin-left: 8px; padding: 0 6px; border-radius: 10px; background: #B3261E; color: #fff; font: 700 11px/20px Inter, system-ui, sans-serif; letter-spacing: 0; text-align: center; vertical-align: 1px; }
+    .tab-badge[hidden] { display: none; }
     .cat-tab.active { background: #4A5F2A; color: #FAF6F0; border-bottom-color: #4A5F2A; }
 
     /* Content area */
@@ -1017,6 +1019,7 @@
     });
 
     document.getElementById('logout-btn').addEventListener('click', async function () {
+      stopBadges();
       await sb.auth.signOut();
       showGate();
     });
@@ -1063,6 +1066,61 @@
       });
 
       selectCategory('__orders__');
+      startBadges();
+    }
+
+    /* ── Tab badges: entries still waiting for the team ── */
+    var badgeChannel = null, badgeTimer = null, badgeCounts = {};
+    var baseTitle = document.title;
+
+    async function refreshBadges() {
+      var res = await Promise.all([
+        // Pickup is same-day, so older unanswered orders are not counted
+        sb.from('kori_orders').select('id').eq('status', 'new')
+          .gt('created_at', new Date(Date.now() - 864e5).toISOString()).limit(100),
+        sb.from('kori_bookings').select('id').eq('status', 'new')
+          .gte('booking_date', kitchenDate()).limit(100)
+      ]);
+      ['__orders__', '__bookings__'].forEach(function (slug, i) {
+        if (!res[i].error) badgeCounts[slug] = res[i].data.length;
+      });
+      drawBadges();
+    }
+
+    function drawBadges() {
+      var total = 0;
+      Object.keys(badgeCounts).forEach(function (slug) {
+        var tab = document.querySelector('.cat-tab[data-slug="' + slug + '"]');
+        var n = badgeCounts[slug];
+        total += n;
+        if (!tab) return;
+        var badge = tab.querySelector('.tab-badge') || tab.appendChild(document.createElement('span'));
+        badge.className = 'tab-badge';
+        badge.hidden = !n;
+        badge.textContent = n > 99 ? '99+' : n;
+        badge.title = n + ' waiting for a reply';
+      });
+      // Also shows on the browser tab when the admin is looking at something else
+      document.title = (total ? '(' + total + ') ' : '') + baseTitle;
+    }
+
+    function startBadges() {
+      refreshBadges();
+      if (badgeChannel) return;
+      badgeChannel = sb.channel('kori-badges-rt')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'kori_orders' }, refreshBadges)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'kori_bookings' }, refreshBadges)
+        .subscribe();
+      // Backup in case the live connection drops, such as when a phone sleeps
+      badgeTimer = setInterval(refreshBadges, 60000);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden && badgeChannel) refreshBadges(); });
+    }
+
+    function stopBadges() {
+      if (badgeChannel) { sb.removeChannel(badgeChannel); badgeChannel = null; }
+      clearInterval(badgeTimer);
+      badgeCounts = {};
+      document.title = baseTitle;
     }
 
     function selectCategory(slug) {
@@ -1460,6 +1518,7 @@
         sendCustomerWA(order, newStatus);
       }
       refreshOrdersQuietly();
+      refreshBadges();
     }
 
     /* ── Bookings ──────────────────────────────────────── */
@@ -1570,6 +1629,7 @@
       if (error || !data.length) toast('Update failed' + (error ? ': ' + error.message : ''), 'error');
       else toast('Booking ' + id + ' → ' + status, 'success');
       loadBookings();
+      refreshBadges();
     }
 
     document.getElementById('bookings-wrap').addEventListener('change', function (e) {
