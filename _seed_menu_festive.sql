@@ -1,4 +1,5 @@
--- Replace the food menu with "Kori_Festive_Tick_Box_Menu.pdf". NOT RUN YET: this changes the live menu at once.
+-- Food menu from "Kori_Menu_festive_season.pdf", with choices from the tick box menu. Applied 31 Dec 2026.
+-- The previous menu is in kori_backup.menu_*_before_festive.
 -- Drinks are identical on the PDF and the current menu, so they are left alone.
 -- The 'salads' section keeps its slug (the homepage links to menu.html#salads) but is renamed Light Meals.
 BEGIN;
@@ -73,9 +74,9 @@ INSERT INTO kori_menu_items (category_slug, subcategory, name, description, pric
 ('feasts', NULL, 'Kōri Chisanyama', 'Serves 2–4 · Steak strips, boerewors, flame-grilled chicken, sadza, chakalaka and relish. Chicken: lemon-herb, BBQ or peri-peri', 40, 'standard', 20),
 
 ('desserts', NULL, 'Waffles & Ice Cream', NULL, 5, 'standard', 10),
-('desserts', NULL, 'Chocolate Cake', NULL, 5, 'standard', 20),
-('desserts', NULL, 'Chilled Cheesecake', NULL, 6, 'standard', 30),
-('desserts', NULL, 'Ice Cream Trio', '3 flavours', 5, 'standard', 40),
+('desserts', NULL, 'Chocolate Cake', NULL, 5, 'standard', 30),
+('desserts', NULL, 'Chilled Cheesecake', NULL, 6, 'standard', 40),
+('desserts', NULL, 'Ice Cream Trio', '3 flavours', 5, 'standard', 20),
 
 ('high-tea', NULL, 'High Tea for 2', 'Savoury: mini chicken and mayo sandwiches, vegetable quiche, samosas, mini sausage rolls, cucumber & cream cheese canapés, scones with savoury butter. Sweet: vanilla scones, mini chocolate cupcakes, carrot cake, doughnuts and fresh fruit, chef’s special. Choose 3 teas: rooibos, Five Roses, mint & ginger, green tea. Served with lemon & mint water.', 36, 'standard', 10);
 

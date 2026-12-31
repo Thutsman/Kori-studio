@@ -515,9 +515,13 @@
       // ── Feasts ──────────────────────────────────────────────────────────
       if (slug === 'feasts') {
         var cards = items.map(function (item) {
+          // "Serves 4–6 · Chicken, ribs…" becomes a small label and a readable description
+          var m = /^(Serves [^·]+?)\s*·\s*([\s\S]*)$/.exec(item.description || '');
+          var serves = m ? m[1] : '', what = m ? m[2] : item.description;
           return '<div class="bg-white/5 rounded-sm p-6 border border-cream-light/8 flex flex-col">' +
-            (item.description ? '<p class="text-[10px] tracking-[0.2em] uppercase text-terracotta/80 font-semibold mb-2">' + esc(item.description) + '</p>' : '') +
+            (serves ? '<p class="text-xs tracking-[0.2em] uppercase text-gold font-semibold mb-2">' + esc(serves) + '</p>' : '') +
             '<h3 class="font-display text-lg text-cream-light mb-3">' + esc(item.name) + '</h3>' +
+            (what ? '<p class="text-sm text-cream-light leading-relaxed">' + esc(what) + '</p>' : '') +
             '<div class="flex items-center justify-between mt-auto pt-5">' +
             '<span class="font-display text-2xl text-gold">' + fmtPrice(item.price) + '</span>' +
             '<button class="add-to-cart cart-plus-btn-light" data-id="' + esc(item.id) + '" data-name="' + esc(item.name) + '" data-price="' + esc(item.price) + '" data-category="' + esc(catName) + '" aria-label="Add">+</button>' +
@@ -530,7 +534,7 @@
           '<h2 class="font-display text-2xl sm:text-3xl tracking-wide text-cream-light mb-2">' + esc(catName) + '</h2>' +
           '<p class="text-cream-light/50 text-xs mb-8 leading-relaxed">Gather around and celebrate. These sharing plates are designed for the table.</p>' +
           '<div class="h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent mb-10"></div>' +
-          '<div class="grid sm:grid-cols-3 gap-6">' + cards + '</div>' +
+          '<div class="grid sm:grid-cols-2 gap-6">' + cards + '</div>' +
           '</div></section>';
       }
 
@@ -632,31 +636,6 @@
           '</div>' +
           sidesHtml +
           '</section>';
-      }
-
-      // ── Breakfast ─────────────────────────────────────────────────────────
-      if (slug === 'breakfast') {
-        return '<section id="' + esc(slug) + '" class="menu-section py-14 sm:py-16 border-b border-olive-deep/12">' +
-          renderCategoryHeader(cat) +
-          '<div class="grid md:grid-cols-2 gap-x-10 lg:gap-x-16">' +
-          items.map(function (i) { return renderStandard(i, catName); }).join('') +
-          '</div>' +
-          '<div class="mt-6 pt-5 border-t border-olive-deep/12 flex flex-wrap gap-x-8 gap-y-2 text-xs text-[#4A5F2A]/90 dark:text-[#F5F0E6]/60">' +
-          '<p><span class="font-semibold text-[#2F3D1C]/80 dark:text-[#F5F0E6]/80">Add-ons:</span> Bacon +$2 \xb7 Smoked Salmon +$4</p>' +
-          '<p><span class="font-semibold text-[#2F3D1C]/80 dark:text-[#F5F0E6]/80">Bread upgrade:</span> Sourdough +$1 \xb7 Croissant +$2</p>' +
-          '</div></section>';
-      }
-
-      // ── Burgers ───────────────────────────────────────────────────────────
-      if (slug === 'burgers') {
-        return '<section id="' + esc(slug) + '" class="menu-section py-14 sm:py-16 border-b border-olive-deep/12">' +
-          renderCategoryHeader(cat) +
-          '<div class="grid md:grid-cols-2 gap-x-10 lg:gap-x-16">' +
-          items.map(function (i) { return renderStandard(i, catName); }).join('') +
-          '</div>' +
-          '<p class="mt-5 text-xs text-[#4A5F2A]/90 dark:text-[#F5F0E6]/60">' +
-          '<span class="font-semibold text-[#2F3D1C]/90 dark:text-[#F5F0E6]/80">Burger extras:</span> Cheese \xb7 Double patty \xb7 Caramelised onion \xb7 Mushrooms \xb7 Bacon' +
-          '</p></section>';
       }
 
       // ── Desserts ──────────────────────────────────────────────────────────
