@@ -86,6 +86,9 @@
 
     .field { width: 100%; padding: 12px 14px; border: 1px solid rgba(74,95,42,0.35); border-radius: 3px; background: #fff; font-size: 16px; }
     .field.bad { border-color: #A8321F; }
+    .checks { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+    .checks label { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+    .checks input { width: 20px; height: 20px; accent-color: #556B2F; }
     textarea.field { min-height: 90px; resize: vertical; }
     .cols { display: grid; gap: 18px; }
     @media (min-width: 620px) { .cols { grid-template-columns: 1fr 1fr; } }
@@ -228,7 +231,7 @@
             <legend>Your details</legend>
             <div class="group cols">
               <div>
-                <label class="label" for="name">Full name</label>
+                <label class="label" for="name">Name and surname</label>
                 <input class="field" id="name" type="text" autocomplete="name" maxlength="80" />
                 <p class="err" id="name-err" role="alert"></p>
               </div>
@@ -246,8 +249,19 @@
               </div>
             </div>
             <div class="group">
-              <label class="label" for="notes">Notes for the team (optional)</label>
-              <textarea class="field" id="notes" maxlength="500" placeholder="Allergies, a high chair, how you'd like your eggs or steak…"></textarea>
+              <label class="label" for="allergies">Allergies (optional)</label>
+              <input class="field" id="allergies" type="text" maxlength="120" placeholder="For example, nuts or dairy" />
+            </div>
+            <div class="group">
+              <span class="label" id="l-extras">Do you need any of these?</span>
+              <div class="checks" role="group" aria-labelledby="l-extras">
+                <label><input type="checkbox" class="extra" value="Baby chair" /> Baby chair</label>
+                <label><input type="checkbox" class="extra" value="Wheelchair access" /> Wheelchair access</label>
+              </div>
+            </div>
+            <div class="group">
+              <label class="label" for="notes">Anything else? (optional)</label>
+              <textarea class="field" id="notes" maxlength="300" placeholder="How you'd like your eggs or steak, a quiet corner…"></textarea>
             </div>
           </fieldset>
 
@@ -601,7 +615,7 @@
       if (state.time && isPast(state.date, state.time)) { state.time = ''; refreshWhen(); }
 
       setErr('when', state.time ? '' : 'Choose a time for your table.');
-      setErr('name', name.length >= 2 ? '' : 'Enter your name.');
+      setErr('name', /\S\s+\S/.test(name) ? '' : 'Enter your name and surname.');
       setErr('phone', /^\+\d{1,4}$/.test(dial) && /^\d{7,14}$/.test(phone) ? '' : 'Enter a WhatsApp number, like 77 123 4567.');
       var first = $('when-err').textContent ? 'when' : $('name-err').textContent ? 'name' : $('phone-err').textContent ? 'phone' : '';
       $('form-err').textContent = first ? 'Some details are missing. We\'ve marked them for you.' : '';
@@ -613,10 +627,14 @@
       if (first) { $(first).focus(); return; }
 
       var items = cartItems();
+      // Allergies and tick boxes are saved as labelled lines at the top of the notes
+      var allergy = $('allergies').value.trim();
+      var extras = Array.from(document.querySelectorAll('.extra:checked'), function (c) { return c.value; });
+      var notes = [allergy && 'ALLERGY: ' + allergy, extras.length && 'Needs: ' + extras.join(', '), $('notes').value.trim()].filter(Boolean).join('\n');
       var b = {
         id: newRef(), name: name, phone: dial + phone, email: $('email').value.trim() || null,
         booking_date: state.date, booking_time: state.time, guests: state.guests, area: state.area,
-        occasion: $('occasion').value || null, notes: $('notes').value.trim() || null, items: items, total: totalOf(items)
+        occasion: $('occasion').value || null, notes: notes || null, items: items, total: totalOf(items)
       };
       var btn = $('submit');
       var btnText = btn.textContent;
@@ -652,6 +670,7 @@
       $('done-list').textContent = '';
       [['Reference', b.id], ['Date', nice(b.booking_date)], ['Time', b.booking_time], ['Guests', b.guests], ['Seating', b.area]]
         .concat(b.items.length ? [['Order ahead', itemsLine(b) + ' · ' + money(b.total)]] : [])
+        .concat(b.notes ? [['Your requests', b.notes.replace(/^ALLERGY:/, 'Allergy:').replace(/\n/g, ' · ')]] : [])
         .forEach(function (r) { $('done-list').appendChild(el('div', {}, [el('dt', { text: r[0] }), el('dd', { text: r[1] })])); });
       $('done-wa').href = 'https://wa.me/' + KORI_WA + '?text=' + encodeURIComponent(waText(b));
       $('done-cal').href = calendarLink(b);

@@ -663,6 +663,7 @@
     .ov-who { margin-top: 0.8rem; font-size: 0.88rem; line-height: 1.7; }
     .ov-who summary { cursor: pointer; padding: 0.5rem 0; color: #4A5F2A; text-decoration: underline; }
     .ov-note { font-size: 0.78rem; line-height: 1.45; margin: 0.7rem 0 0; color: rgba(47,61,28,0.75); }
+    .bk-allergy { margin: 6px 0; padding: 8px 10px; border: 1px solid #B3261E; border-radius: 4px; background: #FBEDEA; color: #8F1E17; font-weight: 700; font-size: 0.9rem; line-height: 1.4; overflow-wrap: anywhere; }
     .bk-card.needs { border-left: 5px solid #B3261E; }
     .bk-card.tell { border-left: 5px solid #1B7F4B; }
     .bk-ask { width: 100%; font-weight: 600; font-size: 0.9rem; line-height: 1.4; }
@@ -1745,6 +1746,19 @@
       return '';
     }
 
+    // Splits the labelled lines the booking form puts at the top of the notes
+    function bookingRequests(b) {
+      var rest = [], allergy = '', needs = '';
+      String(b.notes || '').split('\n').forEach(function (line, i) {
+        if (!allergy && !needs && !rest.length && line.indexOf('ALLERGY: ') === 0) allergy = line.slice(9);
+        else if (!needs && !rest.length && line.indexOf('Needs: ') === 0) needs = line.slice(7);
+        else if (line.trim()) rest.push(line);
+      });
+      return (allergy ? '<div class="bk-allergy" role="note">⚠ Allergy: ' + esc(allergy) + '</div>' : '') +
+        (needs ? '<div class="bk-line"><strong>Needs:</strong> ' + esc(needs) + '</div>' : '') +
+        (rest.length ? '<div class="bk-line"><strong>Notes:</strong> ' + esc(rest.join(' ')) + '</div>' : '');
+    }
+
     function renderBookings() {
       bookingsStale = false;
       var today = kitchenDate(), week = kitchenDate(7);
@@ -1784,7 +1798,7 @@
             '<div class="bk-line">' + esc(b.area) + (b.occasion ? ' · ' + esc(b.occasion) : '') + '</div>' +
             '<div class="bk-line"><a href="tel:+' + digits + '">' + esc(b.phone) + '</a>' + (b.email ? ' · ' + esc(b.email) : '') + '</div>' +
             (items ? '<div class="bk-line"><strong>Order ahead:</strong> ' + esc(items) + ' ($' + Number(b.total).toFixed(2) + ')</div>' : '') +
-            (b.notes ? '<div class="bk-line"><strong>Notes:</strong> ' + esc(b.notes) + '</div>' : '') +
+            bookingRequests(b) +
             '<div class="bk-line">Ref ' + esc(b.id) + '</div></div>' +
           '<div class="bk-actions">' + bookingNextStep(b) +
             (mustTell(b) ? '' : '<a class="wa-notify-btn" target="_blank" rel="noopener" href="' + esc(bookingWhatsApp(b)) + '">' + (b.status === 'confirmed' ? 'Send confirmation again' : 'WhatsApp') + '</a>') +
