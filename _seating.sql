@@ -1,5 +1,6 @@
 -- Seat counting for table bookings. Run after _bookings_table.sql.
 -- Each booking holds its seats for 90 minutes from its start time.
+-- Starting values only. Current seat numbers live in the table and are edited in the admin Seating tab.
 create table public.kori_areas (
   name        text primary key check (char_length(btrim(name)) between 2 and 60),
   zone        text not null,
