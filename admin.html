@@ -635,6 +635,34 @@
     .bk-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
     .bk-actions select { width: 100%; padding: 0.55rem 0.6rem; border: 1px solid rgba(74,95,42,0.3); border-radius: 3px; background: #fff; color: #2F3D1C; font: inherit; font-size: 0.85rem; }
     .bk-actions a { text-decoration: none; }
+    .ov { background: #fff; border: 1px solid rgba(74,95,42,0.14); border-radius: 4px; padding: 1rem 1.1rem; margin-bottom: 1.25rem; }
+    .ov-head { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; justify-content: space-between; align-items: center; }
+    .ov-head h2 { font-family: 'Cinzel', serif; font-weight: 500; font-size: 1.1rem; margin: 0; }
+    .ov-days { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+    .ov-days input { width: auto; min-width: 0; flex: none; }
+    .ov-times { display: flex; gap: 6px; overflow-x: auto; padding: 0.8rem 2px 0.7rem; scrollbar-width: thin; }
+    .ov-time { flex: 0 0 78px; min-height: 52px; border: 1px solid rgba(74,95,42,0.2); border-radius: 4px; background: #fff; color: #2F3D1C; font: 600 0.88rem Inter, system-ui, sans-serif; cursor: pointer; }
+    .ov-time small { display: block; font-weight: 400; font-size: 0.72rem; margin-top: 2px; }
+    .ov-time.has { background: #EEF2E4; }
+    .ov-time[aria-pressed="true"] { background: #4A5F2A; border-color: #4A5F2A; color: #fff; }
+    .ov-sum { font-size: 0.95rem; line-height: 1.5; margin: 0.2rem 0 0.8rem; }
+    .ov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+    .ov-area { border: 1px solid rgba(74,95,42,0.2); border-radius: 4px; padding: 0.65rem 0.75rem; }
+    .ov-area b { display: block; font-size: 0.85rem; }
+    .ov-area strong { display: block; font-size: 1.15rem; line-height: 1.5; color: #1B7F4B; }
+    .ov-area span { display: block; font-size: 0.78rem; line-height: 1.4; }
+    .ov-area.low strong { color: #96500A; }
+    .ov-area.full { background: #FBEDEA; border-color: rgba(168,50,31,0.4); }
+    .ov-area.full strong { color: #A8321F; }
+    .ov-area.open strong { color: #2F3D1C; font-size: 0.95rem; line-height: 1.8; }
+    .ov-bar { height: 6px; border-radius: 3px; background: #E4E9D8; overflow: hidden; margin: 3px 0 5px; }
+    .ov-bar i { display: block; height: 100%; background: #1B7F4B; }
+    .ov-area.low .ov-bar i { background: #96500A; }
+    .ov-area.full .ov-bar i { background: #A8321F; }
+    .ov-warn { background: #FFF4E0; border-radius: 4px; padding: 0.6rem 0.75rem; font-size: 0.88rem; line-height: 1.45; margin: 0 0 0.8rem; }
+    .ov-who { margin-top: 0.8rem; font-size: 0.88rem; line-height: 1.7; }
+    .ov-who summary { cursor: pointer; padding: 0.5rem 0; color: #4A5F2A; text-decoration: underline; }
+    .ov-note { font-size: 0.78rem; line-height: 1.45; margin: 0.7rem 0 0; color: rgba(47,61,28,0.75); }
     .bk-card.needs { border-left: 5px solid #B3261E; }
     .bk-card.tell { border-left: 5px solid #1B7F4B; }
     .bk-ask { width: 100%; font-weight: 600; font-size: 0.9rem; line-height: 1.4; }
@@ -751,6 +779,8 @@
       }
       .order-search-input, .bk-status { display: block; }
       .modal-close { min-width: 44px; min-height: 44px; }
+      .ov-days input { flex: 1 1 130px; padding-left: 0.6rem; padding-right: 0.6rem; }
+      .ov-days { gap: 0.3rem; }
       a[href^="tel:"], a[href*="wa.me"]:not([class]) { display: inline-block; padding: 8px 0; }
 
       #items-wrap th, #items-wrap td { padding-left: 0.6rem; padding-right: 0.6rem; }
@@ -815,6 +845,13 @@
           <div class="analytics-card"><div class="analytics-label">Guests Today</div><div class="analytics-value green" id="bk-stat-covers">—</div></div>
           <div class="analytics-card"><div class="analytics-label">Guests, Next 7 Days</div><div class="analytics-value green" id="bk-stat-week">—</div></div>
         </div>
+        <section class="ov" aria-labelledby="ov-title">
+          <div class="ov-head"><h2 id="ov-title">Seats overview</h2>
+            <div class="ov-days"><button type="button" class="bk-tab" data-day="0">Today</button><button type="button" class="bk-tab" data-day="1">Tomorrow</button><input type="date" id="ov-date" class="order-search-input" aria-label="Another day" /></div>
+          </div>
+          <div class="ov-times" id="ov-times" role="group" aria-label="Time"></div>
+          <div id="ov-body"></div>
+        </section>
         <div class="orders-toolbar">
           <input type="text" id="bk-search" class="order-search-input" placeholder="Search by name, phone or reference…" />
           <div class="status-filter-tabs" id="bk-tabs">
@@ -1587,15 +1624,91 @@
     function isLive(b) { return b.status !== 'cancelled' && b.status !== 'no-show'; }
 
     async function loadBookings() {
-      var { data, error } = await sb.from('kori_bookings').select('*')
-        .order('booking_date', { ascending: false }).order('booking_time', { ascending: false }).limit(1000);
-      if (error) { toast('Failed to load bookings: ' + error.message, 'error'); return; }
-      allBookings = data || [];
+      var res = await Promise.all([
+        sb.from('kori_bookings').select('*').order('booking_date', { ascending: false }).order('booking_time', { ascending: false }).limit(1000),
+        sb.from('kori_areas').select('*').order('sort_order')
+      ]);
+      if (res[0].error) { toast('Failed to load bookings: ' + res[0].error.message, 'error'); return; }
+      allBookings = res[0].data || [];
+      if (!res[1].error) allAreas = res[1].data;
+      renderOverview();
       // Don't redraw while someone is choosing a status
       var a = document.activeElement;
       if (a && a.classList.contains('bk-status')) { bookingsStale = true; return; }
       renderBookings();
     }
+
+    /* ── Seats overview ── */
+    var allAreas = [], ovDate = '', ovTime = '', HOLD = 90;
+    function mins(t) { return +t.slice(0, 2) * 60 + +t.slice(3); }
+    function clock(m) { return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+    function guestsAt(list, m) {
+      return list.reduce(function (s, b) { var t = mins(b.booking_time); return s + (t <= m && m < t + HOLD ? b.guests : 0); }, 0);
+    }
+    // Same rule as the website: most seats in use during a 1h30 visit starting at m
+    function seatsTaken(list, m) { return Math.max(guestsAt(list, m), guestsAt(list, m + 30), guestsAt(list, m + 60)); }
+    function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+
+    function renderOverview() {
+      var today = kitchenDate();
+      if (!ovDate || ovDate < today) { ovDate = today; ovTime = ''; }
+      var n = new Date(Date.now() + 2 * 3600e3), nowMin = Math.floor((n.getUTCHours() * 60 + n.getUTCMinutes()) / 30) * 30;
+      if (!ovTime) ovTime = clock(ovDate === today ? Math.min(Math.max(nowMin, 540), 1110) : 720);
+      document.getElementById('ov-date').min = today;
+      document.getElementById('ov-date').value = ovDate;
+      document.querySelectorAll('[data-day]').forEach(function (b) { b.classList.toggle('active', kitchenDate(+b.dataset.day) === ovDate); });
+
+      var day = allBookings.filter(function (b) { return b.booking_date === ovDate && ['new', 'confirmed', 'seated'].indexOf(b.status) !== -1; });
+      var times = document.getElementById('ov-times'), left = times.scrollLeft, first = !times.children.length, html = '';
+      for (var m = 540; m <= 1110; m += 30) {
+        var g = guestsAt(day, m), t = clock(m);
+        html += '<button type="button" class="ov-time' + (g ? ' has' : '') + '" data-time="' + t + '" aria-pressed="' + (t === ovTime) + '">' + t + '<small>' + (g ? plural(g, 'guest') : 'empty') + '</small></button>';
+      }
+      times.innerHTML = html;
+      times.scrollLeft = left;
+      if (first || times.dataset.jump) {
+        var on = times.querySelector('[aria-pressed="true"]');
+        if (on) times.scrollLeft = on.offsetLeft - times.offsetLeft - 80;
+        times.dataset.jump = '';
+      }
+
+      var at = mins(ovTime);
+      var overlap = day.filter(function (b) { return Math.abs(mins(b.booking_time) - at) < HOLD; });
+      var names = allAreas.filter(function (a) { return a.bookable; }).map(function (a) { return a.name; });
+      overlap.forEach(function (b) { if (b.area !== 'No preference' && names.indexOf(b.area) === -1) names.push(b.area); });
+      var counted = 0, takenCounted = 0, quiet = [];
+      var tiles = names.map(function (name) {
+        var a = allAreas.find(function (x) { return x.name === name; }), here = overlap.filter(function (b) { return b.area === name; }), used = seatsTaken(here, at);
+        var tables = here.length ? plural(here.length, 'booking') : 'No bookings';
+        if ((!a || a.seats == null) && !used) { quiet.push(name); return ''; }
+        if (!a || a.seats == null) return '<div class="ov-area open"><b>' + esc(name) + '</b><strong>' + used + ' booked</strong><span>Total seats not set</span><span>' + tables + '</span></div>';
+        var free = Math.max(a.seats - used, 0);
+        counted += a.seats; takenCounted += Math.min(used, a.seats);
+        return '<div class="ov-area' + (!free ? ' full' : free <= a.seats * 0.25 ? ' low' : '') + '"><b>' + esc(name) + '</b><strong>' + (free ? free + ' free' : 'Full') + '</strong><div class="ov-bar"><i style="width:' + (a.seats ? Math.min(100, used / a.seats * 100) : 100) + '%"></i></div>' +
+          '<span>' + used + ' of ' + a.seats + ' booked</span><span>' + tables + '</span></div>';
+      });
+      var dayGuests = day.reduce(function (s, b) { return s + b.guests; }, 0);
+      var loose = overlap.filter(function (b) { return b.area === 'No preference'; });
+      document.getElementById('ov-body').innerHTML =
+        '<p class="ov-sum"><strong>' + esc(niceDate(ovDate)) + ':</strong> ' + plural(day.length, 'booking') + ', ' + plural(dayGuests, 'guest') + ' in total.' +
+          (counted ? '<br><strong>At ' + ovTime + ':</strong> ' + (counted - takenCounted) + ' of ' + counted + ' counted seats are free.' : '') + '</p>' +
+        (loose.length ? '<p class="ov-warn"><strong>' + plural(loose.reduce(function (s, b) { return s + b.guests; }, 0), 'guest') + ' with no preference</strong> around this time. Keep seats for them: they are not in the areas below.</p>' : '') +
+        '<div class="ov-grid">' + tiles.join('') + '</div>' +
+        (overlap.length ? '<details class="ov-who"><summary>Who is booked around ' + ovTime + '</summary>' + overlap.slice().sort(function (x, y) { return x.booking_time < y.booking_time ? -1 : 1; }).map(function (b) {
+          return '<div>' + esc(b.booking_time) + ' · ' + esc(b.name) + ' · ' + plural(b.guests, 'guest') + ' · ' + esc(b.area) + (b.status === 'new' ? ' · <strong>needs reply</strong>' : '') + '</div>';
+        }).join('') + '</details>' : '') +
+        (quiet.length ? '<p class="ov-note"><strong>Nothing booked, seats not set:</strong> ' + esc(quiet.join(', ')) + '. Add their seats in the Seating tab.</p>' : '') +
+        '<p class="ov-note">Free seats are for a 1 hour 30 minute visit starting at ' + ovTime + ', the same as guests see. Walk-ins are not counted.</p>';
+    }
+    document.getElementById('ov-times').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-time]');
+      if (!b) return;
+      ovTime = b.dataset.time; renderOverview();
+      document.querySelector('.ov-time[data-time="' + ovTime + '"]').focus({ preventScroll: true });
+    });
+    function showDay(iso) { ovDate = iso; ovTime = ''; document.getElementById('ov-times').dataset.jump = '1'; renderOverview(); }
+    document.querySelector('.ov-days').addEventListener('click', function (e) { if (e.target.dataset.day) showDay(kitchenDate(+e.target.dataset.day)); });
+    document.getElementById('ov-date').addEventListener('change', function () { if (this.value) showDay(this.value); });
 
     function subscribeToBookings() {
       if (bookingsChannel) return;
@@ -1737,7 +1850,7 @@
       if (!e.target.dataset.view) return;
       bookingView = e.target.dataset.view;
       document.getElementById('bk-search').value = '';
-      document.querySelectorAll('.bk-tab').forEach(function (t) { t.classList.toggle('active', t === e.target); });
+      document.querySelectorAll('#bk-tabs .bk-tab').forEach(function (t) { t.classList.toggle('active', t === e.target); });
       renderBookings();
     });
     document.getElementById('bk-export').addEventListener('click', function () {
