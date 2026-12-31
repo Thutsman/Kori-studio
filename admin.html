@@ -635,6 +635,17 @@
     .bk-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
     .bk-actions select { width: 100%; padding: 0.55rem 0.6rem; border: 1px solid rgba(74,95,42,0.3); border-radius: 3px; background: #fff; color: #2F3D1C; font: inherit; font-size: 0.85rem; }
     .bk-actions a { text-decoration: none; }
+    .bk-card.needs { border-left: 5px solid #B3261E; }
+    .bk-card.tell { border-left: 5px solid #1B7F4B; }
+    .bk-ask { width: 100%; font-weight: 600; font-size: 0.9rem; line-height: 1.4; }
+    .bk-go { flex: 1 1 100%; min-height: 46px; padding: 0.6rem 0.9rem; border: 1px solid #4A5F2A; border-radius: 4px; background: #4A5F2A; color: #fff; font: 600 0.92rem Inter, system-ui, sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-align: center; box-sizing: border-box; }
+    .bk-go:hover { background: #3B4D21; }
+    .bk-go.wa { background: #1B7F4B; border-color: #1B7F4B; }
+    .bk-go.alt { background: #fff; color: #A8321F; border-color: rgba(168,50,31,0.45); }
+    .bk-go.alt:hover { background: #FBEDEA; }
+    .bk-go:disabled { opacity: 0.6; cursor: wait; }
+    .bk-more { width: 100%; font-size: 0.85rem; }
+    .bk-more summary { cursor: pointer; padding: 0.7rem 0; color: #4A5F2A; text-decoration: underline; }
     #guests-wrap { overflow-x: auto; }
     #guests-wrap table { min-width: 640px; }
     .live-dot {
@@ -1596,6 +1607,31 @@
       if (bookingsChannel) { sb.removeChannel(bookingsChannel); bookingsChannel = null; }
     }
 
+    // Bookings answered on this device whose guest has not been messaged yet
+    var toTell = [];
+    try { toTell = JSON.parse(localStorage.getItem('kori-to-tell')) || []; } catch (e) {}
+    function setToTell(id, on) {
+      toTell = toTell.filter(function (x) { return x !== id; }).concat(on ? [id] : []).slice(-50);
+      try { localStorage.setItem('kori-to-tell', JSON.stringify(toTell)); } catch (e) {}
+    }
+    function mustTell(b) { return toTell.indexOf(b.id) !== -1 && (b.status === 'confirmed' || b.status === 'cancelled'); }
+
+    // The one thing staff should do next with this booking
+    function bookingNextStep(b) {
+      var go = function (status, label, cls) { return '<button type="button" class="bk-go ' + (cls || '') + '" data-id="' + esc(b.id) + '" data-to="' + status + '">' + label + '</button>'; };
+      var ask = function (text) { return '<div class="bk-ask">' + text + '</div>'; };
+      var started = Date.now() >= Date.parse(b.booking_date + 'T' + b.booking_time + ':00+02:00');
+      if (mustTell(b)) {
+        return ask(b.status === 'confirmed' ? 'Table confirmed. Now tell the guest:' : 'Booking cancelled. Now tell the guest:') +
+          '<a class="bk-go wa" data-told="' + esc(b.id) + '" target="_blank" rel="noopener" href="' + esc(bookingWhatsApp(b)) + '">Send WhatsApp message</a>';
+      }
+      if ((b.status === 'new' || b.status === 'confirmed') && started) return ask('Booking time has passed. Did they come?') + go('seated', 'Yes, they arrived') + go('no-show', 'No, they didn\'t come', 'alt');
+      if (b.status === 'new') return ask('Can you take this booking?') + go('confirmed', 'Yes, confirm table') + go('cancelled', 'No, decline', 'alt');
+      if (b.status === 'confirmed' && b.booking_date === kitchenDate()) return go('seated', 'Guest has arrived');
+      if (b.status === 'seated') return ask('Guests are at the table.') + go('completed', 'They\'ve left, free the table');
+      return '';
+    }
+
     function renderBookings() {
       bookingsStale = false;
       var today = kitchenDate(), week = kitchenDate(7);
@@ -1611,7 +1647,8 @@
       var list = allBookings.filter(function (b) {
         if (q) return (b.id + ' ' + b.name + ' ' + b.phone).toLowerCase().indexOf(q) !== -1;
         if (bookingView === 'today') return b.booking_date === today;
-        if (bookingView === 'new') return b.status === 'new' && b.booking_date >= today;
+        // Keep a just-answered booking in view until the guest has been told
+        if (bookingView === 'new') return b.booking_date >= today && (b.status === 'new' || mustTell(b));
         if (bookingView === 'past') return b.booking_date < today;
         return b.booking_date >= today;
       });
@@ -1626,20 +1663,22 @@
       }
       wrap.innerHTML = list.map(function (b) {
         var items = bookingItems(b), digits = b.phone.replace(/\D/g, '');
-        return '<div class="bk-card">' +
+        var needs = b.status === 'new' && b.booking_date >= today;
+        return '<div class="bk-card' + (needs ? ' needs' : mustTell(b) ? ' tell' : '') + '">' +
           '<div><div class="bk-when">' + esc(niceDate(b.booking_date)) + '<br>' + esc(b.booking_time) + '</div>' +
-            '<span class="status-badge status-' + esc(b.status) + '">' + esc(b.status) + '</span></div>' +
+            '<span class="status-badge status-' + esc(b.status) + '">' + (needs ? 'Needs reply' : esc(b.status)) + '</span></div>' +
           '<div><div class="bk-name">' + esc(b.name) + ' · ' + b.guests + (b.guests === 1 ? ' guest' : ' guests') + '</div>' +
             '<div class="bk-line">' + esc(b.area) + (b.occasion ? ' · ' + esc(b.occasion) : '') + '</div>' +
             '<div class="bk-line"><a href="tel:+' + digits + '">' + esc(b.phone) + '</a>' + (b.email ? ' · ' + esc(b.email) : '') + '</div>' +
             (items ? '<div class="bk-line"><strong>Order ahead:</strong> ' + esc(items) + ' ($' + Number(b.total).toFixed(2) + ')</div>' : '') +
             (b.notes ? '<div class="bk-line"><strong>Notes:</strong> ' + esc(b.notes) + '</div>' : '') +
             '<div class="bk-line">Ref ' + esc(b.id) + '</div></div>' +
-          '<div class="bk-actions"><select class="bk-status" data-id="' + esc(b.id) + '" aria-label="Status for ' + esc(b.name) + '">' +
-            BOOKING_STATUSES.map(function (s) { return '<option value="' + s + '"' + (s === b.status ? ' selected' : '') + '>' + s.charAt(0).toUpperCase() + s.slice(1) + '</option>'; }).join('') +
-            '</select>' +
-            '<a class="wa-notify-btn" target="_blank" rel="noopener" href="' + esc(bookingWhatsApp(b)) + '">' + (b.status === 'confirmed' ? 'Send confirmation' : 'WhatsApp') + '</a>' +
+          '<div class="bk-actions">' + bookingNextStep(b) +
+            (mustTell(b) ? '' : '<a class="wa-notify-btn" target="_blank" rel="noopener" href="' + esc(bookingWhatsApp(b)) + '">' + (b.status === 'confirmed' ? 'Send confirmation again' : 'WhatsApp') + '</a>') +
             '<a class="status-action-btn" target="_blank" rel="noopener" href="' + esc(bookingCalendar(b)) + '">Calendar</a>' +
+            '<details class="bk-more"><summary>Fix a mistake</summary><select class="bk-status" data-id="' + esc(b.id) + '" aria-label="Status for ' + esc(b.name) + '">' +
+            BOOKING_STATUSES.map(function (s) { return '<option value="' + s + '"' + (s === b.status ? ' selected' : '') + '>' + s.charAt(0).toUpperCase() + s.slice(1) + '</option>'; }).join('') +
+            '</select></details>' +
           '</div></div>';
       }).join('');
     }
@@ -1667,7 +1706,10 @@
       var { data, error } = await sb.from('kori_bookings')
         .update({ status: status, updated_at: new Date().toISOString() }).eq('id', id).select('id');
       if (error || !data.length) toast('Update failed' + (error ? ': ' + error.message : ''), 'error');
-      else toast('Booking ' + id + ' → ' + status, 'success');
+      else {
+        setToTell(id, status === 'confirmed' || status === 'cancelled');
+        toast({ confirmed: 'Table confirmed', cancelled: 'Booking cancelled', seated: 'Marked as arrived', completed: 'Table is free again', 'no-show': 'Marked as no-show' }[status] || 'Status updated', 'success');
+      }
       loadBookings();
       refreshBadges();
     }
@@ -1676,6 +1718,18 @@
       if (!e.target.classList.contains('bk-status')) return;
       e.target.blur();
       updateBookingStatus(e.target.dataset.id, e.target.value);
+    });
+    document.getElementById('bookings-wrap').addEventListener('click', function (e) {
+      var btn = e.target.closest('.bk-go');
+      if (!btn) return;
+      if (btn.dataset.told) {
+        // Let the link open WhatsApp before the card is redrawn
+        setTimeout(function () { setToTell(btn.dataset.told, false); renderBookings(); }, 300);
+        return;
+      }
+      if (btn.dataset.to === 'cancelled' && !confirm('Decline this booking? You can then send the guest a message.')) return;
+      btn.closest('.bk-actions').querySelectorAll('.bk-go').forEach(function (x) { x.disabled = true; });
+      updateBookingStatus(btn.dataset.id, btn.dataset.to);
     });
     document.getElementById('bookings-wrap').addEventListener('focusout', function () { if (bookingsStale) setTimeout(renderBookings, 0); });
     document.getElementById('bk-search').addEventListener('input', renderBookings);
