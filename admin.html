@@ -665,6 +665,7 @@
     .ov-who summary { cursor: pointer; padding: 0.5rem 0; color: #4A5F2A; text-decoration: underline; }
     .ov-note { font-size: 0.78rem; line-height: 1.45; margin: 0.7rem 0 0; color: rgba(47,61,28,0.75); }
     .bk-allergy { margin: 6px 0; padding: 8px 10px; border: 1px solid #B3261E; border-radius: 4px; background: #FBEDEA; color: #8F1E17; font-weight: 700; font-size: 0.9rem; line-height: 1.4; overflow-wrap: anywhere; }
+    #bookings-wrap { scroll-margin-top: 90px; }
     .bk-card.needs { border-left: 5px solid #B3261E; }
     .bk-card.tell { border-left: 5px solid #1B7F4B; }
     .bk-ask { width: 100%; font-weight: 600; font-size: 0.9rem; line-height: 1.4; }
@@ -1153,9 +1154,22 @@
         });
       });
 
-      selectCategory('__orders__');
+      if (!openLinkedBooking()) selectCategory('__orders__');
       startBadges();
     }
+
+    // Alert emails link to admin.html#KB-XXXXXX: show just that booking, after signing in if needed
+    var linkedBooking = '';
+    function openLinkedBooking() {
+      var id = (location.hash.match(/^#(KB-[A-Z0-9]{6})$/) || [])[1];
+      if (!id) return false;
+      history.replaceState(null, '', location.pathname);
+      linkedBooking = id;
+      document.getElementById('bk-search').value = id;
+      selectCategory('__bookings__');
+      return true;
+    }
+    window.addEventListener('hashchange', function () { if (admin.style.display === 'flex' && categories.length) openLinkedBooking(); });
 
     /* ── Tab badges: entries still waiting for the team ── */
     var badgeChannel = null, badgeTimer = null, badgeCounts = {};
@@ -1640,6 +1654,7 @@
       var a = document.activeElement;
       if (a && a.classList.contains('bk-status')) { bookingsStale = true; return; }
       renderBookings();
+      if (linkedBooking) { linkedBooking = ''; document.getElementById('bookings-wrap').scrollIntoView({ block: 'start' }); }
     }
 
     /* ── Seats overview ── */
@@ -1830,7 +1845,7 @@
             BOOKING_STATUSES.map(function (s) { return '<option value="' + s + '"' + (s === b.status ? ' selected' : '') + '>' + s.charAt(0).toUpperCase() + s.slice(1) + '</option>'; }).join('') +
             '</select></details>' +
           '</div></div>';
-      }).join('');
+      }).join('') + (/^kb-[a-z0-9]{6}$/.test(q) ? '<button type="button" class="bk-go alt bk-all">Show all bookings</button>' : '');
     }
 
     function bookingMessage(b) {
@@ -1884,6 +1899,7 @@
     document.getElementById('bookings-wrap').addEventListener('click', function (e) {
       var btn = e.target.closest('.bk-go');
       if (!btn) return;
+      if (btn.classList.contains('bk-all')) { document.querySelector('#bk-tabs [data-view="upcoming"]').click(); return; }
       if (btn.dataset.told) {
         // Let the link open WhatsApp before the card is redrawn
         setTimeout(function () { setToTell(btn.dataset.told, false); renderBookings(); }, 300);

@@ -10,7 +10,7 @@
 //   KORI_ALERT_FROM      optional, e.g. "Kori Studio <bookings@yourdomain>", once verified in Resend
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const ADMIN_URL = "https://kori-studio.vercel.app/admin.html";
+const ADMIN_URL = "https://www.koristudio.org/admin.html";
 const ID_FORMAT: Record<string, RegExp> = {
   kori_bookings: /^KB-[A-Z0-9]{6}$/,
   kori_orders: /^KS-[A-Z0-9]{1,12}$/,
@@ -48,19 +48,24 @@ function compose(table: string, r: Row) {
     : [["Pickup", r.pickup_time], ["Name", name], ["Phone", phone], ["Items", items.join("\n")],
       ["Total", money(r.total)], ["Notes", r.notes], ["Order", r.id]];
   const shown = rows.filter(([, v]) => v);
-  const wa = `https://wa.me/${String(phone).replace(/\D/g, "")}`;
-  const next = booking ? "Confirm or decline it in admin, then message the guest." : "Confirm it in admin, then message the customer.";
+  // Answering anywhere but admin leaves the booking open and its seats held, so admin is the only button
+  const link = booking ? `${ADMIN_URL}#${r.id}` : ADMIN_URL;
+  const button = booking ? "Answer this booking" : "Open orders";
+  const who = booking ? "guest" : "customer";
+  const next = booking ? "Tap the button to confirm or decline it." : "Tap the button to confirm it, then message the customer.";
+  const warning = `Don't reply to this email. The ${who} won't see it.`;
 
   const html = `<div style="font-family:Arial,sans-serif;color:#2F3D1C;max-width:520px;font-size:15px;line-height:1.5">
 <h1 style="font-size:20px;margin:0 0 4px">${heading}</h1><p style="margin:0 0 16px">${next}</p>
+<p style="margin:0 0 16px"><a href="${link}" style="background:#4A5F2A;color:#fff;padding:14px 24px;text-decoration:none;border-radius:3px;display:inline-block;font-size:17px;font-weight:bold">${button}</a></p>
+<p style="margin:0 0 16px;padding:10px 12px;background:#FFF4E0;border-left:4px solid #C77700"><strong>${warning}</strong></p>
 <table style="border-collapse:collapse;width:100%">${
     shown.map(([k, v]) =>
       `<tr><td style="padding:8px 12px 8px 0;border-bottom:1px solid #ddd;vertical-align:top;color:#5d6750;white-space:nowrap">${k}</td><td style="padding:8px 0;border-bottom:1px solid #ddd">${esc(v).replace(/\n/g, "<br>")}</td></tr>`
     ).join("")
   }</table>
-<p style="margin:20px 0"><a href="${ADMIN_URL}" style="background:#4A5F2A;color:#fff;padding:12px 18px;text-decoration:none;border-radius:3px;display:inline-block">Open admin</a>
-&nbsp; <a href="${wa}" style="color:#4A5F2A">WhatsApp ${esc(oneLine(name))}</a></p></div>`;
-  const text = `${heading}\n${next}\n\n${shown.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nAdmin: ${ADMIN_URL}\nWhatsApp: ${wa}`;
+</div>`;
+  const text = `${heading}\n${next}\n${button}: ${link}\n\n${warning}\n\n${shown.map(([k, v]) => `${k}: ${v}`).join("\n")}`;
   return { subject, html, text };
 }
 
