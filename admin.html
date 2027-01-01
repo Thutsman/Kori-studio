@@ -1845,7 +1845,7 @@
             BOOKING_STATUSES.map(function (s) { return '<option value="' + s + '"' + (s === b.status ? ' selected' : '') + '>' + s.charAt(0).toUpperCase() + s.slice(1) + '</option>'; }).join('') +
             '</select></details>' +
           '</div></div>';
-      }).join('') + (/^kb-[a-z0-9]{6}$/.test(q) ? '<button type="button" class="bk-go alt bk-all">Show all bookings</button>' : '');
+      }).join('') + (/^kb-[a-z0-9]{6}$/.test(q) ? '<button type="button" class="bk-go mail bk-all">Show all bookings</button>' : '');
     }
 
     function bookingMessage(b) {
