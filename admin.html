@@ -631,6 +631,7 @@
     .bk-when { font-family: 'Cinzel', serif; font-size: 1rem; line-height: 1.4; }
     .bk-name { font-weight: 600; font-size: 0.95rem; }
     .bk-line { font-size: 0.82rem; color: rgba(47,61,28,0.72); line-height: 1.55; overflow-wrap: anywhere; }
+    .bk-sent { color: #1B7F4B; font-weight: 600; }
     .bk-line a { color: #4A5F2A; }
     .bk-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
     .bk-actions select { width: 100%; padding: 0.55rem 0.6rem; border: 1px solid rgba(74,95,42,0.3); border-radius: 3px; background: #fff; color: #2F3D1C; font: inherit; font-size: 0.85rem; }
@@ -1732,13 +1733,30 @@
     }
     function mustTell(b) { return toTell.indexOf(b.id) !== -1 && (b.status === 'confirmed' || b.status === 'cancelled'); }
 
+    // Emails the guest the answer through the kori-guest-email function. WhatsApp stays as the fallback.
+    var mailing = {}, mailFailed = {};
+    function canAutoEmail(b) { return !!b && !!bookingEmail(b) && Date.parse(b.booking_date + 'T' + b.booking_time + ':00+02:00') > Date.now(); }
+    async function emailGuest(id) {
+      mailing[id] = true; delete mailFailed[id];
+      var result = '';
+      try {
+        var res = await sb.functions.invoke('kori-guest-email', { body: { id: id }, timeout: 25000 });
+        result = !res.error && res.data && res.data.result;
+      } catch (e) {}
+      delete mailing[id];
+      if (result === 'sent' || result === 'already sent') { setToTell(id, false); toast('Email sent to the guest', 'success'); }
+      else { mailFailed[id] = true; toast('The email did not send. Please use WhatsApp.', 'error'); }
+      loadBookings();
+    }
+
     // The one thing staff should do next with this booking
     function bookingNextStep(b) {
       var go = function (status, label, cls) { return '<button type="button" class="bk-go ' + (cls || '') + '" data-id="' + esc(b.id) + '" data-to="' + status + '">' + label + '</button>'; };
       var ask = function (text) { return '<div class="bk-ask">' + text + '</div>'; };
       var started = Date.now() >= Date.parse(b.booking_date + 'T' + b.booking_time + ':00+02:00');
+      if (mailing[b.id]) return ask('Emailing the guest…');
       if (mustTell(b)) {
-        return ask(b.status === 'confirmed' ? 'Table confirmed. Now tell the guest:' : 'Booking cancelled. Now tell the guest:') +
+        return ask((b.status === 'confirmed' ? 'Table confirmed. ' : 'Booking cancelled. ') + (mailFailed[b.id] ? 'The email did not send. Tell the guest:' : 'Now tell the guest:')) +
           '<a class="bk-go wa" data-told="' + esc(b.id) + '" target="_blank" rel="noopener" href="' + esc(bookingWhatsApp(b)) + '">Send WhatsApp message</a>' +
           (bookingEmail(b) ? '<a class="bk-go mail" data-told="' + esc(b.id) + '" href="' + esc(bookingEmail(b)) + '">Send email instead</a>' : '');
       }
@@ -1800,6 +1818,7 @@
           '<div><div class="bk-name">' + esc(b.name) + ' · ' + b.guests + (b.guests === 1 ? ' guest' : ' guests') + '</div>' +
             '<div class="bk-line">' + esc(b.area) + (b.occasion ? ' · ' + esc(b.occasion) : '') + '</div>' +
             '<div class="bk-line"><a href="tel:+' + digits + '">' + esc(b.phone) + '</a>' + (b.email ? ' · ' + esc(b.email) : '') + '</div>' +
+            (b.guest_emailed && b.guest_emailed === b.status ? '<div class="bk-line bk-sent">✓ ' + (b.status === 'confirmed' ? 'Confirmation' : 'Cancellation') + ' email sent</div>' : '') +
             (items ? '<div class="bk-line"><strong>Order ahead:</strong> ' + esc(items) + ' ($' + Number(b.total).toFixed(2) + ')</div>' : '') +
             bookingRequests(b) +
             '<div class="bk-line">Ref ' + esc(b.id) + '</div></div>' +
@@ -1849,6 +1868,8 @@
       if (error || !data.length) toast('Update failed' + (error ? ': ' + error.message : ''), 'error');
       else {
         setToTell(id, status === 'confirmed' || status === 'cancelled');
+        var row = allBookings.find(function (b) { return b.id === id; });
+        if ((status === 'confirmed' || status === 'cancelled') && canAutoEmail(row)) emailGuest(id);
         toast({ confirmed: 'Table confirmed', cancelled: 'Booking cancelled', seated: 'Marked as arrived', completed: 'Table is free again', 'no-show': 'Marked as no-show' }[status] || 'Status updated', 'success');
       }
       loadBookings();
@@ -1868,7 +1889,7 @@
         setTimeout(function () { setToTell(btn.dataset.told, false); renderBookings(); }, 300);
         return;
       }
-      if (btn.dataset.to === 'cancelled' && !confirm('Decline this booking? You can then send the guest a message.')) return;
+      if (btn.dataset.to === 'cancelled' && !confirm(canAutoEmail(allBookings.find(function (b) { return b.id === btn.dataset.id; })) ? 'Decline this booking? The guest will be emailed straight away.' : 'Decline this booking? You can then send the guest a message.')) return;
       btn.closest('.bk-actions').querySelectorAll('.bk-go').forEach(function (x) { x.disabled = true; });
       updateBookingStatus(btn.dataset.id, btn.dataset.to);
     });
