@@ -1749,7 +1749,9 @@
     function mustTell(b) { return toTell.indexOf(b.id) !== -1 && (b.status === 'confirmed' || b.status === 'cancelled'); }
 
     // Emails the guest the answer through the kori-guest-email function. WhatsApp stays as the fallback.
-    var mailing = {}, mailFailed = {};
+    // justMailed: emailed during this visit, so the card offers WhatsApp as well
+    var mailing = {}, mailFailed = {}, justMailed = {};
+    function offerWhatsApp(b) { return !!justMailed[b.id] && b.guest_emailed === b.status; }
     function canAutoEmail(b) { return !!b && !!bookingEmail(b) && Date.parse(b.booking_date + 'T' + b.booking_time + ':00+02:00') > Date.now(); }
     async function emailGuest(id) {
       mailing[id] = true; delete mailFailed[id];
@@ -1759,7 +1761,7 @@
         result = !res.error && res.data && res.data.result;
       } catch (e) {}
       delete mailing[id];
-      if (result === 'sent' || result === 'already sent') { setToTell(id, false); toast('Email sent to the guest', 'success'); }
+      if (result === 'sent' || result === 'already sent') { justMailed[id] = true; setToTell(id, false); toast('Email sent to the guest', 'success'); }
       else { mailFailed[id] = true; toast('The email did not send. Please use WhatsApp.', 'error'); }
       loadBookings();
     }
@@ -1774,6 +1776,10 @@
         return ask((b.status === 'confirmed' ? 'Table confirmed. ' : 'Booking cancelled. ') + (mailFailed[b.id] ? 'The email did not send. Tell the guest:' : 'Now tell the guest:')) +
           '<a class="bk-go wa" data-told="' + esc(b.id) + '" target="_blank" rel="noopener" href="' + esc(bookingWhatsApp(b)) + '">Send WhatsApp message</a>' +
           (bookingEmail(b) ? '<a class="bk-go mail" data-told="' + esc(b.id) + '" href="' + esc(bookingEmail(b)) + '">Send email instead</a>' : '');
+      }
+      if (offerWhatsApp(b)) {
+        return '<a class="bk-go wa" data-told="' + esc(b.id) + '" target="_blank" rel="noopener" href="' + esc(bookingWhatsApp(b)) + '">Also send on WhatsApp</a>' +
+          (b.status === 'confirmed' && b.booking_date === kitchenDate() ? go('seated', 'Guest has arrived', 'mail') : '');
       }
       if ((b.status === 'new' || b.status === 'confirmed') && started) return ask('Booking time has passed. Did they come?') + go('seated', 'Yes, they arrived') + go('no-show', 'No, they didn\'t come', 'alt');
       if (b.status === 'new') return ask('Can you take this booking?') + go('confirmed', 'Yes, confirm table') + go('cancelled', 'No, decline', 'alt');
@@ -1811,7 +1817,7 @@
         if (q) return (b.id + ' ' + b.name + ' ' + b.phone).toLowerCase().indexOf(q) !== -1;
         if (bookingView === 'today') return b.booking_date === today;
         // Keep a just-answered booking in view until the guest has been told
-        if (bookingView === 'new') return b.booking_date >= today && (b.status === 'new' || mustTell(b));
+        if (bookingView === 'new') return b.booking_date >= today && (b.status === 'new' || mustTell(b) || offerWhatsApp(b));
         if (bookingView === 'past') return b.booking_date < today;
         return b.booking_date >= today;
       });
@@ -1838,7 +1844,7 @@
             bookingRequests(b) +
             '<div class="bk-line">Ref ' + esc(b.id) + '</div></div>' +
           '<div class="bk-actions">' + bookingNextStep(b) +
-            (mustTell(b) ? '' : '<a class="wa-notify-btn" target="_blank" rel="noopener" href="' + esc(bookingWhatsApp(b)) + '">' + (b.status === 'confirmed' ? 'Send confirmation again' : 'WhatsApp') + '</a>' +
+            (mustTell(b) || offerWhatsApp(b) ? '' : '<a class="wa-notify-btn" target="_blank" rel="noopener" href="' + esc(bookingWhatsApp(b)) + '">' + (b.status === 'confirmed' ? 'WhatsApp confirmation' : 'WhatsApp') + '</a>' +
               (bookingEmail(b) ? '<a class="status-action-btn" href="' + esc(bookingEmail(b)) + '">' + (b.status === 'confirmed' ? 'Email confirmation' : 'Email') + '</a>' : '')) +
             '<a class="status-action-btn" target="_blank" rel="noopener" href="' + esc(bookingCalendar(b)) + '">Calendar</a>' +
             '<details class="bk-more"><summary>Fix a mistake</summary><select class="bk-status" data-id="' + esc(b.id) + '" aria-label="Status for ' + esc(b.name) + '">' +
@@ -1902,7 +1908,7 @@
       if (btn.classList.contains('bk-all')) { document.querySelector('#bk-tabs [data-view="upcoming"]').click(); return; }
       if (btn.dataset.told) {
         // Let the link open WhatsApp before the card is redrawn
-        setTimeout(function () { setToTell(btn.dataset.told, false); renderBookings(); }, 300);
+        setTimeout(function () { delete justMailed[btn.dataset.told]; setToTell(btn.dataset.told, false); renderBookings(); }, 300);
         return;
       }
       if (btn.dataset.to === 'cancelled' && !confirm(canAutoEmail(allBookings.find(function (b) { return b.id === btn.dataset.id; })) ? 'Decline this booking? The guest will be emailed straight away.' : 'Decline this booking? You can then send the guest a message.')) return;
@@ -1914,6 +1920,7 @@
     document.getElementById('bk-tabs').addEventListener('click', function (e) {
       if (!e.target.dataset.view) return;
       bookingView = e.target.dataset.view;
+      justMailed = {};
       document.getElementById('bk-search').value = '';
       document.querySelectorAll('#bk-tabs .bk-tab').forEach(function (t) { t.classList.toggle('active', t === e.target); });
       renderBookings();
