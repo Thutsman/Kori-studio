@@ -4,8 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" type="image/png" href="favicon2.png" />
-  <link rel="apple-touch-icon" href="favicon2.png" />
-  <title>Köri Menu CMS</title>
+  <link rel="apple-touch-icon" href="admin-icon-192.png" />
+  <link rel="manifest" href="admin.webmanifest" />
+  <meta name="theme-color" content="#2F3D1C" />
+  <meta name="apple-mobile-web-app-title" content="Köri Admin" />
+  <title>Köri Admin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
@@ -127,6 +130,14 @@
       font-weight: 500;
       transition: background 0.2s;
     }
+    .head-btns { display: flex; gap: 8px; flex: none; }
+    .alerts-panel { background: #EEF2E4; border-bottom: 1px solid rgba(74,95,42,0.2); padding: 0.9rem 1.5rem; font-size: 0.92rem; line-height: 1.5; }
+    .alerts-panel[hidden] { display: none; }
+    .alerts-panel strong { display: block; }
+    .alerts-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 0.6rem; }
+    .alerts-btns button { min-height: 44px; padding: 0 1rem; border: 1px solid #4A5F2A; border-radius: 4px; background: #fff; color: #2F3D1C; font: 600 0.88rem Inter, system-ui, sans-serif; cursor: pointer; }
+    .alerts-btns button.main { background: #4A5F2A; color: #fff; }
+    .alerts-btns button:disabled { opacity: 0.6; cursor: default; }
     .logout-btn:hover { background: rgba(250,246,240,0.2); }
 
     /* Tabs */
@@ -821,9 +832,16 @@
   <div id="admin" style="display:none; flex-direction:column; min-height:100vh;">
 
     <header class="admin-header">
-      <h1>Köri Menu CMS</h1>
-      <button class="logout-btn" id="logout-btn">Logout</button>
+      <h1>Köri Admin</h1>
+      <span class="head-btns">
+        <button class="logout-btn" id="alerts-btn" aria-expanded="false" aria-controls="alerts-panel">Alerts</button>
+        <button class="logout-btn" id="logout-btn">Logout</button>
+      </span>
     </header>
+    <section class="alerts-panel" id="alerts-panel" aria-label="Phone alerts" hidden>
+      <div id="alerts-text" role="status"></div>
+      <div class="alerts-btns" id="alerts-btns"></div>
+    </section>
 
     <div class="cat-tabs" id="cat-tabs">
       <div class="spinner-wrap" style="padding:0.7rem 1.5rem;">
@@ -1108,6 +1126,7 @@
 
     document.getElementById('logout-btn').addEventListener('click', async function () {
       stopBadges();
+      await forgetPhone();
       await sb.auth.signOut();
       showGate();
     });
@@ -1156,11 +1175,13 @@
 
       if (!openLinkedBooking()) selectCategory('__orders__');
       startBadges();
+      startAlerts();
     }
 
     // Alert emails link to admin.html#KB-XXXXXX: show just that booking, after signing in if needed
     var linkedBooking = '';
     function openLinkedBooking() {
+      if (location.hash === '#orders') { history.replaceState(null, '', location.pathname); selectCategory('__orders__'); return true; }
       var id = (location.hash.match(/^#(KB-[A-Z0-9]{6})$/) || [])[1];
       if (!id) return false;
       history.replaceState(null, '', location.pathname);
@@ -1170,6 +1191,123 @@
       return true;
     }
     window.addEventListener('hashchange', function () { if (admin.style.display === 'flex' && categories.length) openLinkedBooking(); });
+
+    /* ── Installable app and phone alerts ── */
+    var ALERTS_URL = SUPABASE_URL + '/functions/v1/kori-alert';
+    var alertsBtn = document.getElementById('alerts-btn'), alertsPanel = document.getElementById('alerts-panel');
+    var canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    var isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var isInstalled = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    var swReady = canPush ? navigator.serviceWorker.register('/admin-sw.js', { scope: '/admin.html' }).catch(function () { return null; }) : Promise.resolve(null);
+    var installPrompt = null, phoneSub = null, alertsBusy = false, alertsNote = '';
+
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installPrompt = e; drawAlerts(); });
+    window.addEventListener('appinstalled', function () { installPrompt = null; isInstalled = true; drawAlerts(); });
+    // A tapped notification, when admin is already open
+    if (canPush) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && /^#[\w-]+$/.test(e.data.open || '')) location.hash = e.data.open; });
+
+    async function askAlerts(body) {
+      var session = (await sb.auth.getSession()).data.session;
+      var res = await fetch(ALERTS_URL, {
+        method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(20000),
+        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + session.access_token }
+      });
+      if (!res.ok) throw new Error('Alerts ' + res.status);
+      return res.json();
+    }
+    function keyBytes(k) {
+      return Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), function (c) { return c.charCodeAt(0); });
+    }
+    async function savePhone(sub) {
+      var j = sub.toJSON();
+      var { error } = await sb.from('kori_push_subs').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+      if (error) throw error;
+      phoneSub = sub;
+    }
+
+    // Runs after each sign-in: picks up where this phone left off
+    async function startAlerts() {
+      var reg = await swReady;
+      if (!reg) canPush = false;
+      else if (Notification.permission === 'granted') {
+        try { var sub = await reg.pushManager.getSubscription(); if (sub) await savePhone(sub); } catch (e) { phoneSub = null; }
+      }
+      var hidden = false;
+      try { hidden = localStorage.getItem('kori-alerts-later') === '1'; } catch (e) {}
+      if (!phoneSub && !hidden) showAlerts(true);
+      drawAlerts();
+    }
+    function showAlerts(on) { alertsPanel.hidden = !on; alertsBtn.setAttribute('aria-expanded', on); }
+
+    function drawAlerts() {
+      var title, text, btns = [];
+      var install = installPrompt && !isInstalled;
+      if (phoneSub) {
+        title = 'Alerts are on for this phone.';
+        text = 'It will buzz for new bookings and orders, even when this app is closed. Logging out turns alerts off.';
+        btns = [['test', 'Send a test'], ['off', 'Turn off']];
+      } else if (isApple && !isInstalled) {
+        title = 'Get an alert when someone books';
+        text = 'On iPhone, open this page in Safari. Tap the Share button, then "Add to Home Screen". Open Köri Admin from your home screen and tap Alerts.';
+        btns = [['later', 'Not now']];
+      } else if (!canPush) {
+        title = 'This browser can\'t show alerts.';
+        text = 'Use Chrome on Android, or Safari on an iPhone with iOS 16.4 or newer.';
+        btns = [['later', 'Close']];
+      } else if (Notification.permission === 'denied') {
+        title = 'Alerts are blocked on this phone.';
+        text = 'Open your phone\'s settings, find notifications for Köri Admin or your browser, and allow them. Then reload this page.';
+        btns = [['later', 'Close']];
+      } else {
+        title = 'Get an alert when someone books';
+        text = 'This phone can buzz for new bookings and orders, even when admin is closed.';
+        btns = [['on', 'Turn on alerts'], ['later', 'Not now']];
+      }
+      if (install) btns.splice(1, 0, ['install', 'Install app']);
+      alertsBtn.textContent = phoneSub ? 'Alerts on' : 'Alerts';
+      document.getElementById('alerts-text').innerHTML = '<strong>' + esc(title) + '</strong>' + esc(text) + (alertsNote ? '<strong>' + esc(alertsNote) + '</strong>' : '');
+      document.getElementById('alerts-btns').innerHTML = btns.map(function (b) {
+        return '<button type="button" data-alerts="' + b[0] + '"' + (b[0] === 'on' ? ' class="main"' : '') + (alertsBusy ? ' disabled' : '') + '>' + b[1] + '</button>';
+      }).join('');
+    }
+
+    async function turnOnAlerts() {
+      // Ask first: phones only allow this straight after a tap
+      if (await Notification.requestPermission() !== 'granted') return Notification.permission === 'denied' ? '' : 'Tap Allow when your phone asks.';
+      var reg = await navigator.serviceWorker.ready.then(function () { return swReady; });
+      var old = await reg.pushManager.getSubscription();
+      if (old) await old.unsubscribe();
+      var key = (await askAlerts({ push: 'key' })).key;
+      await savePhone(await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) }));
+      try { localStorage.removeItem('kori-alerts-later'); } catch (e) {}
+      return 'Now tap "Send a test".';
+    }
+    // Stops alerts on this phone: when turned off, and when someone logs out
+    async function forgetPhone() {
+      if (!phoneSub) return;
+      var sub = phoneSub;
+      phoneSub = null; alertsNote = '';
+      try { await sb.from('kori_push_subs').delete().eq('endpoint', sub.endpoint); } catch (e) {}
+      try { await sub.unsubscribe(); } catch (e) {}
+      drawAlerts();
+    }
+
+    alertsBtn.addEventListener('click', function () { alertsNote = ''; drawAlerts(); showAlerts(alertsPanel.hidden); });
+    document.getElementById('alerts-btns').addEventListener('click', async function (e) {
+      var act = e.target.dataset.alerts;
+      if (!act || alertsBusy) return;
+      if (act === 'later') { try { localStorage.setItem('kori-alerts-later', '1'); } catch (err) {} showAlerts(false); return; }
+      if (act === 'install') { var ask = installPrompt; installPrompt = null; drawAlerts(); ask.prompt(); return; }
+      alertsBusy = true; alertsNote = ''; drawAlerts();
+      try {
+        if (act === 'on') alertsNote = await turnOnAlerts();
+        else if (act === 'off') await forgetPhone();
+        else { await askAlerts({ push: 'test', endpoint: phoneSub.endpoint }); alertsNote = 'Test sent. It should appear within a few seconds.'; }
+      } catch (err) {
+        alertsNote = act === 'test' ? 'The test did not send. Turn alerts off, then on again.' : 'That did not work. Check your internet and try again.';
+      }
+      alertsBusy = false; drawAlerts();
+    });
 
     /* ── Tab badges: entries still waiting for the team ── */
     var badgeChannel = null, badgeTimer = null, badgeCounts = {};
