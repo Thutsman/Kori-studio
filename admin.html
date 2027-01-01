@@ -670,6 +670,8 @@
     .bk-go { flex: 1 1 100%; min-height: 46px; padding: 0.6rem 0.9rem; border: 1px solid #4A5F2A; border-radius: 4px; background: #4A5F2A; color: #fff; font: 600 0.92rem Inter, system-ui, sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-align: center; box-sizing: border-box; }
     .bk-go:hover { background: #3B4D21; }
     .bk-go.wa { background: #1B7F4B; border-color: #1B7F4B; }
+    .bk-go.mail { background: #fff; color: #1B7F4B; border-color: #1B7F4B; }
+    .bk-go.mail:hover { background: #EAF5EF; }
     .bk-go.alt { background: #fff; color: #A8321F; border-color: rgba(168,50,31,0.45); }
     .bk-go.alt:hover { background: #FBEDEA; }
     .bk-go:disabled { opacity: 0.6; cursor: wait; }
@@ -1737,7 +1739,8 @@
       var started = Date.now() >= Date.parse(b.booking_date + 'T' + b.booking_time + ':00+02:00');
       if (mustTell(b)) {
         return ask(b.status === 'confirmed' ? 'Table confirmed. Now tell the guest:' : 'Booking cancelled. Now tell the guest:') +
-          '<a class="bk-go wa" data-told="' + esc(b.id) + '" target="_blank" rel="noopener" href="' + esc(bookingWhatsApp(b)) + '">Send WhatsApp message</a>';
+          '<a class="bk-go wa" data-told="' + esc(b.id) + '" target="_blank" rel="noopener" href="' + esc(bookingWhatsApp(b)) + '">Send WhatsApp message</a>' +
+          (bookingEmail(b) ? '<a class="bk-go mail" data-told="' + esc(b.id) + '" href="' + esc(bookingEmail(b)) + '">Send email instead</a>' : '');
       }
       if ((b.status === 'new' || b.status === 'confirmed') && started) return ask('Booking time has passed. Did they come?') + go('seated', 'Yes, they arrived') + go('no-show', 'No, they didn\'t come', 'alt');
       if (b.status === 'new') return ask('Can you take this booking?') + go('confirmed', 'Yes, confirm table') + go('cancelled', 'No, decline', 'alt');
@@ -1801,7 +1804,8 @@
             bookingRequests(b) +
             '<div class="bk-line">Ref ' + esc(b.id) + '</div></div>' +
           '<div class="bk-actions">' + bookingNextStep(b) +
-            (mustTell(b) ? '' : '<a class="wa-notify-btn" target="_blank" rel="noopener" href="' + esc(bookingWhatsApp(b)) + '">' + (b.status === 'confirmed' ? 'Send confirmation again' : 'WhatsApp') + '</a>') +
+            (mustTell(b) ? '' : '<a class="wa-notify-btn" target="_blank" rel="noopener" href="' + esc(bookingWhatsApp(b)) + '">' + (b.status === 'confirmed' ? 'Send confirmation again' : 'WhatsApp') + '</a>' +
+              (bookingEmail(b) ? '<a class="status-action-btn" href="' + esc(bookingEmail(b)) + '">' + (b.status === 'confirmed' ? 'Email confirmation' : 'Email') + '</a>' : '')) +
             '<a class="status-action-btn" target="_blank" rel="noopener" href="' + esc(bookingCalendar(b)) + '">Calendar</a>' +
             '<details class="bk-more"><summary>Fix a mistake</summary><select class="bk-status" data-id="' + esc(b.id) + '" aria-label="Status for ' + esc(b.name) + '">' +
             BOOKING_STATUSES.map(function (s) { return '<option value="' + s + '"' + (s === b.status ? ' selected' : '') + '>' + s.charAt(0).toUpperCase() + s.slice(1) + '</option>'; }).join('') +
@@ -1810,7 +1814,7 @@
       }).join('');
     }
 
-    function bookingWhatsApp(b) {
+    function bookingMessage(b) {
       var when = niceDate(b.booking_date) + ' at ' + b.booking_time, msg = 'Hi ' + b.name + ', about your table request at Köri Studio for ' + when + ' (' + b.id + '): ';
       if (b.status === 'confirmed') {
         msg = 'Hi ' + b.name + '! ✅ Your table at Köri Studio is *confirmed*.\n' + when + ', ' + b.guests + (b.guests === 1 ? ' guest' : ' guests') +
@@ -1818,7 +1822,17 @@
       } else if (b.status === 'cancelled') {
         msg = 'Hi ' + b.name + ', your table request at Köri Studio for ' + when + ' (' + b.id + ') has been cancelled. Please message us if you\'d like another time.';
       }
-      return 'https://wa.me/' + b.phone.replace(/\D/g, '') + '?text=' + encodeURIComponent(msg);
+      return msg;
+    }
+    function bookingWhatsApp(b) { return 'https://wa.me/' + b.phone.replace(/\D/g, '') + '?text=' + encodeURIComponent(bookingMessage(b)); }
+
+    // Opens the admin's own email app with everything filled in. Empty when the guest gave no usable address.
+    function bookingEmail(b) {
+      var to = (b.email || '').trim();
+      if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to)) return '';
+      var subject = (b.status === 'confirmed' ? 'Your table is confirmed' : b.status === 'cancelled' ? 'Your table request was cancelled' : 'Your table request') + ' - Köri Studio (' + b.id + ')';
+      var body = bookingMessage(b).replace('*confirmed*', 'confirmed') + '\n\nKöri Studio\nWhatsApp: +263 78 843 6086';
+      return 'mailto:' + encodeURIComponent(to).replace('%40', '@') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body.replace(/\n/g, '\r\n'));
     }
 
     function bookingCalendar(b) {
